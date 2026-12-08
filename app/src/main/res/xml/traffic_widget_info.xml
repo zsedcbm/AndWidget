@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  小部件元数据：
+  - targetCellWidth/Height = 2×1（Android 12+ 生效）
+  - minWidth/minHeight 是给旧版本用的兜底尺寸
+  - updatePeriodMillis = 1800000 即 30 分钟，这是系统允许的最小可靠刷新间隔
+  - previewLayout 决定“添加小部件”面板里的缩略图
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_traffic_desc"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:previewLayout="@layout/widget_preview"
+    android:resizeMode="horizontal"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

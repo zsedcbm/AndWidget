@@ -1,0 +1,178 @@
+package com.widgetbox.app.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.widgetbox.app.ui.components.OnResumeEffect
+import com.widgetbox.app.widget.UsageFormat
+
+/**
+ * 首页 · 功能列表。
+ * 每个功能是独立的一页：流量查看（2×1）和不自动熄屏（1×1）互不影响。
+ */
+@Composable
+fun FeatureListScreen(
+    viewModel: WidgetViewModel,
+    onOpenTraffic: () -> Unit,
+    onOpenKeepScreen: () -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    OnResumeEffect { viewModel.refresh() }
+
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+        ) {
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "小部件盒子",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "两个独立功能，点进去分别设置",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(24.dp))
+            FeatureCard(
+                title = "流量查看",
+                sizeBadge = "2×1",
+                description = "本月已用 / 剩余流量，黑、白、透明或跟随系统",
+                status = if (!state.hasUsageAccess) {
+                    "未授权「使用情况访问」"
+                } else {
+                    state.usedBytes?.let { "本月已用 ${UsageFormat.formatBytes(it)}" } ?: "统计中…"
+                },
+                statusHighlight = state.hasUsageAccess,
+                onClick = onOpenTraffic,
+            )
+
+            Spacer(Modifier.height(12.dp))
+            FeatureCard(
+                title = "不自动熄屏",
+                sizeBadge = "1×1",
+                description = "长时间不操作，屏幕变暗但不熄灭、不锁屏",
+                status = if (state.keepScreenOn) "已开启" else "已关闭",
+                statusHighlight = state.keepScreenOn,
+                onClick = onOpenKeepScreen,
+            )
+
+            Spacer(Modifier.height(28.dp))
+            Text(
+                text = "添加小部件：长按桌面空白处 → 小部件 → 小部件盒子，或进入对应功能页一键添加。",
+                fontSize = 11.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                onClick = onOpenAbout,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            ) {
+                Text("关于与帮助", fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun FeatureCard(
+    title: String,
+    sizeBadge: String,
+    description: String,
+    status: String,
+    statusHighlight: Boolean,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = sizeBadge,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = description,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = status,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (statusHighlight) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

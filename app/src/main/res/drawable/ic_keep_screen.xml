@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 太阳图标：小部件里用 ColorFilter 染成琥珀色/灰色，所以这里填白色 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- 圆心 -->
+    <path
+        android:pathData="M8.2,12 A3.8,3.8 0 1,1 15.8,12 A3.8,3.8 0 1,1 8.2,12 Z"
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2" />
+
+    <!-- 八条光芒 -->
+    <path
+        android:pathData="M12,2.6 L12,4.6 M12,19.4 L12,21.4 M2.6,12 L4.6,12 M19.4,12 L21.4,12"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M5.35,5.35 L7.05,7.05 M18.65,5.35 L16.95,7.05 M5.35,18.65 L7.05,16.95 M18.65,18.65 L16.95,16.95"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+</vector>

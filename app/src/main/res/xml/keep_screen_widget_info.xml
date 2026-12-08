@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  1×1 常亮开关的元数据：
+  - targetCellWidth/Height = 1×1（Android 12+ 生效）
+  - minWidth/minHeight 是旧版本的兜底值：1 格 ≈ 40dp
+  - 不需要定时刷新，状态只在点击时变化，所以 updatePeriodMillis = 0
+  - 不允许拉伸：固定 1×1 的小开关
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_keep_desc"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="40dp"
+    android:minHeight="40dp"
+    android:previewLayout="@layout/keep_screen_preview"
+    android:resizeMode="none"
+    android:targetCellWidth="1"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

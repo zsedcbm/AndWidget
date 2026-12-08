@@ -1,0 +1,18 @@
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.jks
+*.keystore
+key.properties
+
+# 本地排查产物（调试截图 / UI dump / 构建日志 / 工具脚本）
+.workbuddy/
+*.log

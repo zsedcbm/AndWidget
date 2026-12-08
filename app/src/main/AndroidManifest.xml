@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      PACKAGE_USAGE_STATS 是关键权限：
+      属于“使用情况访问”特殊权限，只能在系统设置里由用户手动授予，
+      App 无法通过弹窗申请，只能跳转引导（见 PermissionScreen）。
+    -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!--
+      「不自动熄屏」：靠常驻前台服务持有 SCREEN_DIM 唤醒锁实现
+      （屏幕长时间不操作只会变暗，不熄灭也不锁屏），所以需要这几项权限。
+    -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:name=".WidgetBoxApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.WidgetBox">
+
+        <!--
+          singleTask：App 已在运行时从桌面再点一次图标，系统直接把已有任务切到前台，
+          停在用户原来那一页（不会新建一个 Activity 把界面重置成列表页）。
+          alwaysRetainTaskState：长时间不用也保留任务栈，回来还是原来的界面。
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:alwaysRetainTaskState="true"
+            android:theme="@style/Theme.WidgetBox">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          小部件提供者：Glance 的 Receiver 必须声明 exported=true
+          额外声明 PIN_RESULT 的 intent-filter：requestPinAppWidget 的结果回执
+          （用户点确认 / 取消）由系统桌面推送到这里，再由 PinWidgetHelper 分发给等待中的页面。
+        -->
+        <receiver
+            android:name=".widget.TrafficWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_traffic_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.widgetbox.app.action.PIN_RESULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/traffic_widget_info" />
+        </receiver>
+
+        <!-- 1×1「不自动熄屏」开关小部件 -->
+        <receiver
+            android:name=".widget.KeepScreenWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_keep_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.widgetbox.app.action.PIN_RESULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keep_screen_widget_info" />
+        </receiver>
+
+        <!--
+          系统切换深色 / 浅色模式时刷新两个小部件。
+          注意：CONFIGURATION_CHANGED 不在 Android 8.0 隐式广播豁免清单里，静态注册在多数机型收不到，
+          所以真正生效的是 WidgetBoxApplication 里的动态注册；这里保留一份作为兜底。
+        -->
+        <receiver
+            android:name=".widget.ThemeChangeReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.CONFIGURATION_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          深浅色切换的后台兜底：进程被杀后，JobScheduler 每 15 分钟检查一次系统模式，
+          变了就重建小部件（进程活着时走 Application 里的动态广播，更快）。
+        -->
+        <service
+            android:name=".widget.NightModeJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!--
+          「不自动熄屏」的执行者：常驻前台服务 + SCREEN_DIM 唤醒锁。
+          Android 14+ 要求前台服务声明类型，这里用 specialUse（保持屏幕处于变暗点亮状态）。
+        -->
+        <service
+            android:name=".service.KeepScreenService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="保持屏幕点亮但允许变暗，避免长时间阅读时锁屏" />
+        </service>
+    </application>
+
+</manifest>

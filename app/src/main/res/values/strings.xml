@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">小部件盒子</string>
+
+    <!-- 小部件 -->
+    <string name="widget_traffic_name">流量查看</string>
+    <string name="widget_traffic_desc">2×1 极简流量小部件，显示本月已用与剩余流量</string>
+    <string name="widget_keep_name">不自动熄屏</string>
+    <string name="widget_keep_desc">1×1 开关：屏幕长时间不操作只会变暗，不会熄灭锁屏</string>
+
+    <!-- 通用 -->
+    <string name="action_back">返回</string>
+    <string name="action_save">保存并更新小部件</string>
+</resources>
