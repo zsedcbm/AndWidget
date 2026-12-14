@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_keep_unlocked_name">不锁屏</string>
+    <string name="widget_keep_unlocked_desc">1×1 不锁屏开关：保留系统闲置变暗，阻止自动熄屏锁屏，支持手动锁屏</string>
+    <string name="keep_unlocked_widget_toggle">点击切换</string>
+</resources>

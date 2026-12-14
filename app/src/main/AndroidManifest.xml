@@ -11,14 +11,18 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
-    <!--
-      「不自动熄屏」：靠常驻前台服务持有 SCREEN_DIM 唤醒锁实现
-      （屏幕长时间不操作只会变暗，不熄灭也不锁屏），所以需要这几项权限。
-    -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 「不自动熄屏」由前台服务管理一个透明常亮窗口。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 「不自动锁屏」保留系统闲置变暗的屏幕唤醒锁。 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- 用户授权后挂载不获取焦点、不接收触摸的透明常亮窗口。 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- 开机后按上次状态恢复常亮 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".WidgetBoxApplication"
@@ -83,8 +87,24 @@
                 android:resource="@xml/keep_screen_widget_info" />
         </receiver>
 
+        <!-- 独立 1×1「不自动锁屏」小部件 -->
+        <receiver
+            android:name=".widget.KeepUnlockedWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_keep_unlocked_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.widgetbox.app.action.PIN_RESULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keep_unlocked_widget_info" />
+        </receiver>
+
         <!--
-          系统切换深色 / 浅色模式时刷新两个小部件。
+          系统切换深色 / 浅色模式时刷新所有小部件。
           注意：CONFIGURATION_CHANGED 不在 Android 8.0 隐式广播豁免清单里，静态注册在多数机型收不到，
           所以真正生效的是 WidgetBoxApplication 里的动态注册；这里保留一份作为兜底。
         -->
@@ -106,18 +126,36 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <!--
-          「不自动熄屏」的执行者：常驻前台服务 + SCREEN_DIM 唤醒锁。
-          Android 14+ 要求前台服务声明类型，这里用 specialUse（保持屏幕处于变暗点亮状态）。
-        -->
+        <!-- 「不自动熄屏」的执行者：前台服务 + 透明常亮窗口。 -->
         <service
             android:name=".service.KeepScreenService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="保持屏幕点亮但允许变暗，避免长时间阅读时锁屏" />
+                android:value="用户主动开启的屏幕常亮；通过透明窗口保持点亮，支持通知关闭和手动锁屏" />
         </service>
+
+        <!-- 用户主动开启的不自动锁屏，保留闲置变暗并支持手动锁屏。 -->
+        <service
+            android:name=".service.KeepUnlockedService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="用户主动开启的不自动锁屏；保持屏幕唤醒并保留系统闲置变暗，手动锁屏时暂停，支持通知关闭" />
+        </service>
+
+        <!-- 开机 / 覆盖安装后按上次的开关状态恢复常亮 -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
     </application>
 
 </manifest>

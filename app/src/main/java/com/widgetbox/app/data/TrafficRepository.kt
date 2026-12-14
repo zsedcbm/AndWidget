@@ -69,7 +69,8 @@ class TrafficRepository(private val context: Context) {
             return TrafficResult.Available((bucket.rxBytes + bucket.txBytes).coerceAtLeast(0L))
         }.onFailure { Log.w(TAG, "query with null subscriberId failed: ${it.message}") }
 
-        // 兜底 2：带上 subscriberId（部分机型必须）
+        // 兜底 2：带上 subscriberId（部分机型必须）。无特权时抛出的异常由 runCatching 处理。
+        @android.annotation.SuppressLint("MissingPermission", "HardwareIds")
         val subscriberId = runCatching {
             @Suppress("DEPRECATION")
             (context.getSystemService(TelephonyManager::class.java))?.subscriberId

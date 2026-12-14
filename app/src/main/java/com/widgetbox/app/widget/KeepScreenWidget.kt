@@ -1,6 +1,8 @@
 package com.widgetbox.app.widget
 
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,6 +17,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -32,16 +35,19 @@ import androidx.glance.unit.ColorProvider
 import com.widgetbox.app.R
 import com.widgetbox.app.data.SettingsRepository
 import com.widgetbox.app.data.WidgetStyle
-import com.widgetbox.app.service.KeepScreenService
+import com.widgetbox.app.MainActivity
+import com.widgetbox.app.ui.Routes
+import com.widgetbox.app.service.KeepScreenController
+import com.widgetbox.app.service.KeepScreenState
 import kotlinx.coroutines.flow.first
 
 /**
  * 1×1「不自动熄屏」开关小部件。
  *
- * 点一下 → 常驻服务持有 SCREEN_DIM 唤醒锁：屏幕长时间不操作只会变暗，不会熄灭 / 锁屏；
+ * 点一下 → 前台服务挂载透明常亮窗口，屏幕不会自动熄灭；
  * 再点一下 → 服务停止，恢复正常熄屏。
  *
- * 视觉：太阳图标 + 「不锁屏」+ 状态。开启时图标与标题是琥珀色，关闭是常规文字色。
+ * 视觉：太阳图标 + 「屏幕常亮」+ 状态。开启时图标与标题是琥珀色，关闭是常规文字色。
  * 背景与流量小部件共用同一份样式设置（黑 / 白 / 透明）。
  */
 class KeepScreenWidget : GlanceAppWidget() {
@@ -61,12 +67,23 @@ class KeepScreenWidget : GlanceAppWidget() {
             // Glance 复用已有 session 时不会重跑 provideGlance，读死快照会一直显示旧样式
             val settings by repo.settings.collectAsState(initial = initialSettings)
             val isNight by SystemTheme.night.collectAsState()
-            val keepOn by KeepScreenService.enabled.collectAsState()
+            val keepState by KeepScreenController.state.collectAsState()
+            val openSettings = keepState == KeepScreenState.NEED_PERMISSION ||
+                keepState == KeepScreenState.ERROR || !Settings.canDrawOverlays(app)
+            val click = if (openSettings) {
+                actionStartActivity(
+                    Intent(app, MainActivity::class.java)
+                        .putExtra(MainActivity.EXTRA_ROUTE, Routes.KEEP_SCREEN),
+                )
+            } else {
+                actionRunCallback<ToggleKeepScreenAction>()
+            }
             val style = settings.style.resolve(isNight)
             KeepScreenTile(
                 style = style,
                 wallpaperIsLight = style == WidgetStyle.TRANSPARENT && wallpaperLight,
-                keepOn = keepOn,
+                keepState = keepState,
+                click = click,
             )
         }
     }
@@ -76,15 +93,16 @@ class KeepScreenWidget : GlanceAppWidget() {
 private fun KeepScreenTile(
     style: WidgetStyle,
     wallpaperIsLight: Boolean,
-    keepOn: Boolean,
+    keepState: KeepScreenState,
+    click: androidx.glance.action.Action,
 ) {
-    val palette = TilePalette.of(style, wallpaperIsLight, keepOn)
+    val palette = TilePalette.of(style, wallpaperIsLight, highlight = keepState == KeepScreenState.ON)
 
     // 整块区域可点击 → 直接开 / 关，不用打开 App
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .clickable(actionRunCallback<ToggleKeepScreenAction>()),
+            .clickable(click),
         contentAlignment = Alignment.Center,
     ) {
         // 圆角背景：黑/白实底，透明样式按壁纸明暗蒙薄雾
@@ -109,7 +127,7 @@ private fun KeepScreenTile(
             )
             Spacer(GlanceModifier.height(3.dp))
             Text(
-                text = "不锁屏",
+                text = "屏幕常亮",
                 style = TextStyle(
                     color = palette.title,
                     fontSize = 11.sp,
@@ -117,7 +135,14 @@ private fun KeepScreenTile(
                 ),
             )
             Text(
-                text = if (keepOn) "已开启" else "已关闭",
+                text = when (keepState) {
+                    KeepScreenState.ON -> "已开启"
+                    KeepScreenState.STARTING -> "开启中…"
+                    KeepScreenState.PAUSED -> "已暂停"
+                    KeepScreenState.NEED_PERMISSION -> "去授权"
+                    KeepScreenState.ERROR -> "去重试"
+                    KeepScreenState.OFF -> "已关闭"
+                },
                 style = TextStyle(color = palette.subtitle, fontSize = 9.sp),
             )
         }
@@ -134,32 +159,32 @@ private class TilePalette(
         fun of(
             style: WidgetStyle,
             wallpaperIsLight: Boolean,
-            keepOn: Boolean,
+            highlight: Boolean,
         ): TilePalette = when (style) {
             // AUTO 已在 provideGlance 里解析，这里兜底按黑卡处理
             WidgetStyle.BLACK, WidgetStyle.AUTO -> TilePalette(
-                icon = if (keepOn) solid(0xFFFFC24D) else solid(0xFF8A8A8A),
-                title = if (keepOn) solid(0xFFFFC24D) else solid(0xFFFFFFFF),
+                icon = if (highlight) solid(0xFFFFC24D) else solid(0xFF8A8A8A),
+                title = if (highlight) solid(0xFFFFC24D) else solid(0xFFFFFFFF),
                 subtitle = solid(0xFF8A8A8A),
             )
 
             WidgetStyle.WHITE -> TilePalette(
-                icon = if (keepOn) solid(0xFFD98200) else solid(0xFF9A9A9A),
-                title = if (keepOn) solid(0xFFC97600) else solid(0xFF111111),
+                icon = if (highlight) solid(0xFFD98200) else solid(0xFF9A9A9A),
+                title = if (highlight) solid(0xFFC97600) else solid(0xFF111111),
                 subtitle = solid(0xFF7A7A7A),
             )
 
             // 透明样式：浅色壁纸用深一点的字色，深色壁纸用白字
             WidgetStyle.TRANSPARENT -> if (wallpaperIsLight) {
                 TilePalette(
-                    icon = if (keepOn) solid(0xFFC46A00) else solid(0x99000000),
-                    title = if (keepOn) solid(0xFFB85E00) else solid(0xF2111111),
+                    icon = if (highlight) solid(0xFFC46A00) else solid(0x99000000),
+                    title = if (highlight) solid(0xFFB85E00) else solid(0xF2111111),
                     subtitle = solid(0xB3161616),
                 )
             } else {
                 TilePalette(
-                    icon = if (keepOn) solid(0xFFFFC24D) else solid(0xB3FFFFFF),
-                    title = if (keepOn) solid(0xFFFFC24D) else solid(0xFFFFFFFF),
+                    icon = if (highlight) solid(0xFFFFC24D) else solid(0xB3FFFFFF),
+                    title = if (highlight) solid(0xFFFFC24D) else solid(0xFFFFFFFF),
                     subtitle = solid(0xB3FFFFFF),
                 )
             }

@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import com.widgetbox.app.service.KeepScreenController
+import com.widgetbox.app.service.KeepUnlockedController
 import com.widgetbox.app.ui.WidgetBoxApp
 import com.widgetbox.app.ui.theme.WidgetBoxTheme
 import kotlinx.coroutines.launch
@@ -53,6 +55,9 @@ class MainActivity : ComponentActivity() {
         // App 在后台时系统可能切过深浅色，回到前台补刷一次小部件（没变会自动跳过）
         val app = application as? WidgetBoxApplication ?: return
         lifecycleScope.launch { app.syncWidgetThemeNow() }
+        // 进程被系统回收后，用户上次开着的「不自动熄屏」要自己恢复回来
+        KeepScreenController.restoreIfNeeded(this)
+        KeepUnlockedController.restoreIfNeeded(this)
     }
 
     override fun onStop() {

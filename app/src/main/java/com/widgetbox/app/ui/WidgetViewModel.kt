@@ -10,7 +10,8 @@ import com.widgetbox.app.data.TrafficResult
 import com.widgetbox.app.data.UsagePeriod
 import com.widgetbox.app.data.WidgetSettings
 import com.widgetbox.app.data.WidgetStyle
-import com.widgetbox.app.service.KeepScreenService
+import com.widgetbox.app.service.KeepScreenController
+import com.widgetbox.app.service.KeepScreenState
 import com.widgetbox.app.ui.components.PinWidgetHelper
 import com.widgetbox.app.widget.WidgetRefresh
 import kotlinx.coroutines.Dispatchers
@@ -34,8 +35,8 @@ data class WidgetUiState(
     val periodText: String = "",
     val hasUsageAccess: Boolean = false,
     val errorMessage: String? = null,
-    /** 当前是否处于「不自动熄屏」（跟随常驻服务的运行状态） */
-    val keepScreenOn: Boolean = false,
+    /** 当前「不自动熄屏」的状态（跟随常驻服务的真实运行状态） */
+    val keepScreenState: KeepScreenState = KeepScreenState.OFF,
 )
 
 class WidgetViewModel(app: Application) : AndroidViewModel(app) {
@@ -55,8 +56,8 @@ class WidgetViewModel(app: Application) : AndroidViewModel(app) {
         }
         // 常亮开关跟随服务运行状态（可能在通知栏 / 小部件里被改掉）
         viewModelScope.launch {
-            KeepScreenService.enabled.collect { on ->
-                _uiState.update { it.copy(keepScreenOn = on) }
+            KeepScreenController.state.collect { state ->
+                _uiState.update { it.copy(keepScreenState = state) }
             }
         }
         refresh()
@@ -93,12 +94,15 @@ class WidgetViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * 开 / 关「不自动熄屏」。
-     * 开启会拉起常驻前台服务（屏幕变暗但不锁屏），关闭则停掉服务。
-     * 回调参数为 false 表示系统拒绝了后台起服务。
+     * 开启需要「显示在其他应用上层」权限，缺权限时返回 NEED_PERMISSION，由页面引导授权。
      */
-    fun setKeepScreen(enable: Boolean, onResult: (Boolean) -> Unit = {}) {
-        val ok = KeepScreenService.setEnabled(getApplication(), enable)
-        onResult(ok)
+    fun setKeepScreen(enable: Boolean, onResult: (KeepScreenState) -> Unit = {}) {
+        if (enable) {
+            onResult(KeepScreenController.start(getApplication()))
+        } else {
+            KeepScreenController.stop(getApplication())
+            onResult(KeepScreenState.OFF)
+        }
     }
 
     /** 保存配置 → 立刻刷新桌面小部件 */

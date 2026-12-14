@@ -28,6 +28,7 @@ object WidgetRefresh {
     suspend fun all(context: Context) {
         traffic(context)
         keepScreen(context)
+        keepUnlocked(context)
     }
 
     /** 只刷 2×1 流量部件（套餐 / 周期 / 背景样式变化时用） */
@@ -44,6 +45,14 @@ object WidgetRefresh {
         KeepScreenWidget(),
         KeepScreenWidgetReceiver::class.java,
         "不锁屏",
+    )
+
+    /** 只刷 1×1 不自动锁屏部件（独立开关状态变化时用）。 */
+    suspend fun keepUnlocked(context: Context) = refresh(
+        context.applicationContext,
+        KeepUnlockedWidget(),
+        KeepUnlockedWidgetReceiver::class.java,
+        "不自动锁屏",
     )
 
     private suspend fun refresh(

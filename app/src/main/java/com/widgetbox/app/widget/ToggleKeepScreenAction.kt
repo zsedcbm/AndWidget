@@ -5,36 +5,30 @@ import android.widget.Toast
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
-import com.widgetbox.app.service.KeepScreenService
+import com.widgetbox.app.service.KeepScreenController
+import com.widgetbox.app.service.KeepScreenState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * 点击 1×1 小部件：开 / 关「不自动熄屏」。
- *
- * 界面刷新交给服务：服务启动 / 停止时会顺手更新所有小部件，
- * 这里只兜底“系统不允许后台起前台服务”这种极端情况。
- */
+/** 正常态直接切换；需授权/失败态由部件的 Activity PendingIntent 打开功能页。 */
 class ToggleKeepScreenAction : ActionCallback {
-
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters,
-    ) {
-        val app = context.applicationContext
-        if (KeepScreenService.isEnabled()) {
-            KeepScreenService.stop(app)
-        } else if (!KeepScreenService.start(app)) {
-            toast(app, "系统限制了后台开启，请打开 App 再操作")
-        }
-    }
-
-    private suspend fun toast(context: Context, message: String) {
-        runCatching {
-            withContext(Dispatchers.Main) {
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        withContext(Dispatchers.Main.immediate) {
+            if (KeepScreenController.isRequested(context)) {
+                KeepScreenController.stop(context)
+            } else {
+                when (KeepScreenController.start(context)) {
+                    KeepScreenState.NEED_PERMISSION -> {
+                        Toast.makeText(context, "请再点部件，进入功能页授权", Toast.LENGTH_SHORT).show()
+                    }
+                    KeepScreenState.ERROR -> {
+                        Toast.makeText(context, "未能开启，请点部件进入功能页重试", Toast.LENGTH_SHORT).show()
+                    }
+                    else -> Unit
+                }
             }
         }
+        // 在本次广播存活期间提交最终状态，避免依赖服务退出后的异步刷新。
+        WidgetRefresh.keepScreen(context.applicationContext)
     }
 }

@@ -28,21 +28,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.widgetbox.app.service.KeepScreenState
+import com.widgetbox.app.service.KeepUnlockedController
+import com.widgetbox.app.service.KeepUnlockedState
 import com.widgetbox.app.ui.components.OnResumeEffect
 import com.widgetbox.app.widget.UsageFormat
 
 /**
  * 首页 · 功能列表。
- * 每个功能是独立的一页：流量查看（2×1）和不自动熄屏（1×1）互不影响。
+ * 每个功能是独立的一页：流量查看（2×1）、不自动熄屏（1×1）、不自动锁屏（1×1）。
  */
 @Composable
 fun FeatureListScreen(
     viewModel: WidgetViewModel,
     onOpenTraffic: () -> Unit,
     onOpenKeepScreen: () -> Unit,
+    onOpenKeepUnlocked: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val keepUnlockedState by KeepUnlockedController.state.collectAsStateWithLifecycle()
 
     OnResumeEffect { viewModel.refresh() }
 
@@ -63,7 +68,7 @@ fun FeatureListScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "两个独立功能，点进去分别设置",
+                text = "三个功能，点进去分别设置",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -86,10 +91,35 @@ fun FeatureListScreen(
             FeatureCard(
                 title = "不自动熄屏",
                 sizeBadge = "1×1",
-                description = "长时间不操作，屏幕变暗但不熄灭、不锁屏",
-                status = if (state.keepScreenOn) "已开启" else "已关闭",
-                statusHighlight = state.keepScreenOn,
+                description = "保持屏幕点亮，随时可以手动锁屏",
+                status = when (state.keepScreenState) {
+                    KeepScreenState.ON -> "已开启"
+                    KeepScreenState.STARTING -> "正在开启…"
+                    KeepScreenState.PAUSED -> "锁屏时暂停"
+                    KeepScreenState.NEED_PERMISSION -> "待授权「显示在其他应用上层」"
+                    KeepScreenState.ERROR -> "开启失败，请重试"
+                    KeepScreenState.OFF -> "已关闭"
+                },
+                statusHighlight = state.keepScreenState == KeepScreenState.ON,
                 onClick = onOpenKeepScreen,
+            )
+
+            Spacer(Modifier.height(12.dp))
+            FeatureCard(
+                title = "不自动锁屏",
+                sizeBadge = "1×1",
+                description = "保留系统闲置变暗，阻止自动熄屏锁屏",
+                status = when (keepUnlockedState) {
+                    KeepUnlockedState.ON -> "已开启"
+                    KeepUnlockedState.STARTING -> "正在开启…"
+                    KeepUnlockedState.PAUSED -> "手动锁屏时暂停"
+                    KeepUnlockedState.RESTRICTED -> "受系统限制"
+                    KeepUnlockedState.NEED_PERMISSION -> "待授权「显示在其他应用上层」"
+                    KeepUnlockedState.ERROR -> "开启失败，请重试"
+                    KeepUnlockedState.OFF -> "已关闭"
+                },
+                statusHighlight = keepUnlockedState == KeepUnlockedState.ON,
+                onClick = onOpenKeepUnlocked,
             )
 
             Spacer(Modifier.height(28.dp))

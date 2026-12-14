@@ -1,121 +1,204 @@
 package com.widgetbox.app.service
 
+import android.app.AppOpsManager
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.widgetbox.app.MainActivity
 import com.widgetbox.app.R
 import com.widgetbox.app.ui.Routes
-import com.widgetbox.app.widget.WidgetRefresh
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
-/**
- * 「不自动熄屏」的实际执行者：一个前台服务，持有 SCREEN_DIM 唤醒锁。
- *
- * 效果：用户操作时屏幕正常亮度；长时间不操作，系统把屏幕调到“变暗”级别，
- * 但因为有这把锁，屏幕不会熄灭、也不会锁屏。关掉开关立刻恢复正常熄屏逻辑。
- *
- * 为什么必须是前台服务：
- * - 唤醒锁由进程持有，服务一停锁就没了，所以要有常驻服务；
- * - Android 12+ 不允许后台静默起服务，前台服务是合规且稳定的方式（带一条常驻通知）。
- *
- * 状态只保存在内存里（[enabled]）：进程还在 = 锁还在；手机重启或进程被杀后服务会由
- * START_STICKY 拉起来，但如果系统没拉起，界面会如实显示“已关闭”，不会假装开着。
- */
+/** 前台服务管理一个常亮窗口；不持有唤醒锁、不修改系统亮度。 */
 class KeepScreenService : Service() {
-
-    private var wakeLock: PowerManager.WakeLock? = null
+    private lateinit var screenWindow: ScreenOnOverlay
+    private val main = Handler(Looper.getMainLooper())
+    private var finishing = false
+    private var registered = false
+    private val appOps by lazy { getSystemService(AppOpsManager::class.java) }
+    private val permissionListener = AppOpsManager.OnOpChangedListener { op, packageName ->
+        if (op == AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW && packageName == this.packageName) {
+            main.post {
+                if (!finishing && !Settings.canDrawOverlays(this)) {
+                    finish(KeepScreenState.NEED_PERMISSION)
+                }
+            }
+        }
+    }
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (finishing) return
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> pause()
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> applyWindow()
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
+        running = this
+        screenWindow = ScreenOnOverlay(
+            this,
+            onAttached = {
+                if (!finishing && KeepScreenController.isRequested(this)) {
+                    KeepScreenController.publish(this, KeepScreenState.ON)
+                    updateNotification(paused = false)
+                }
+            },
+            onDetached = {
+                val detachedGeneration = screenWindow.generation
+                main.post {
+                    if (!finishing && screenWindow.generation == detachedGeneration) {
+                        if (!Settings.canDrawOverlays(this)) {
+                            finish(KeepScreenState.NEED_PERMISSION)
+                        } else {
+                            KeepScreenController.fail(this, IllegalStateException("常亮窗口已被系统移除"))
+                            finish(KeepScreenState.ERROR)
+                        }
+                    }
+                }
+            },
+        )
         createChannel()
+        ContextCompat.registerReceiver(
+            this,
+            screenReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        registered = true
+        appOps?.startWatchingMode(
+            AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW,
+            packageName,
+            permissionListener,
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            stopSelf()
+            KeepScreenController.stop(this)
             return START_NOT_STICKY
         }
+        // stop() 可能发生在此启动消息到达前，绝不能因陈旧 Intent 重新打开开关。
+        if (!KeepScreenController.isRequested(this)) {
+            finish(KeepScreenState.OFF)
+            return START_NOT_STICKY
+        }
+        finishing = false
+        try {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                buildNotification(paused = false),
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                } else {
+                    0
+                },
+            )
+            applyWindow()
+        } catch (error: RuntimeException) {
+            KeepScreenController.fail(this, error)
+            finish(KeepScreenState.ERROR)
+        }
+        return if (finishing) START_NOT_STICKY else START_STICKY
+    }
 
-        // 通知必须在 5 秒内挂上，先 startForeground 再干活
-        runCatching { startAsForeground() }
+    private fun applyWindow() {
+        if (!KeepScreenController.isRequested(this)) {
+            finish(KeepScreenState.OFF)
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            finish(KeepScreenState.NEED_PERMISSION)
+            return
+        }
+        val interactive = getSystemService(PowerManager::class.java)?.isInteractive == true
+        val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        if (!interactive || locked) {
+            pause()
+            return
+        }
+        try {
+            screenWindow.show()
+        } catch (error: RuntimeException) {
+            if (!Settings.canDrawOverlays(this)) {
+                finish(KeepScreenState.NEED_PERMISSION)
+            } else {
+                KeepScreenController.fail(this, error)
+                finish(KeepScreenState.ERROR)
+            }
+        }
+    }
 
-        acquireWakeLock()
-        publishState(true)
-        return START_STICKY
+    private fun pause() {
+        screenWindow.hide()
+        KeepScreenController.publish(this, KeepScreenState.PAUSED)
+        updateNotification(paused = true)
+    }
+
+    private fun finish(state: KeepScreenState) {
+        finishing = true
+        screenWindow.hide()
+        if (state == KeepScreenState.NEED_PERMISSION) {
+            KeepScreenController.permissionLost(this)
+        } else {
+            KeepScreenController.publish(this, state)
+        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {
-        releaseWakeLock()
-        publishState(false)
+        val wasFinishing = finishing
+        finishing = true
+        if (running === this) running = null
+        main.removeCallbacksAndMessages(null)
+        if (registered) unregisterReceiver(screenReceiver)
+        appOps?.stopWatchingMode(permissionListener)
+        screenWindow.hide()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        // 主动停止已发布终态；旧实例退出不能覆盖随后提交的新启动状态。
+        if (KeepScreenController.state.value.requested && !wasFinishing) {
+            KeepScreenController.publish(this, KeepScreenState.OFF)
+        }
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    /* ------------------------------------------------------------------ */
-
-    private fun startAsForeground() {
-        val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+    private fun updateNotification(paused: Boolean) {
+        getSystemService(NotificationManager::class.java)
+            ?.notify(NOTIFICATION_ID, buildNotification(paused))
     }
 
-    private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        val manager = getSystemService(PowerManager::class.java) ?: return
-        @Suppress("DEPRECATION")
-        wakeLock = manager
-            .newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "WidgetBox::KeepScreen")
-            .apply {
-                setReferenceCounted(false)
-                runCatching { acquire() }
-            }
-    }
-
-    private fun releaseWakeLock() {
-        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
-        wakeLock = null
-    }
-
-    private fun publishState(on: Boolean) {
-        _enabled.value = on
-        // 1×1 小部件上的文字跟着变。
-        // 注意用进程级的 scope：onDestroy 里紧接着就 cancel 服务自己的 scope，
-        // 用它发出去的刷新会被取消，小部件就会停在旧状态。
-        updateScope.launch { runCatching { WidgetRefresh.keepScreen(applicationContext) } }
-    }
-
-    private fun buildNotification(): Notification {
+    private fun buildNotification(paused: Boolean): Notification {
         val open = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_ROUTE, Routes.KEEP_SCREEN)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                .putExtra(MainActivity.EXTRA_ROUTE, Routes.KEEP_SCREEN),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val stop = PendingIntent.getService(
@@ -124,14 +207,14 @@ class KeepScreenService : Service() {
             Intent(this, KeepScreenService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_keep_screen)
-            .setContentTitle("不自动熄屏已开启")
-            .setContentText("屏幕变暗但不会锁屏，点“关闭”恢复正常")
+            .setContentTitle(if (paused) "不自动熄屏 · 锁屏时暂停" else "不自动熄屏已开启")
+            .setContentText(if (paused) "解锁后恢复，可随时关闭" else "屏幕保持点亮，可手动锁屏或点“关闭”")
             .setContentIntent(open)
             .addAction(0, "关闭", stop)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -139,54 +222,23 @@ class KeepScreenService : Service() {
     }
 
     private fun createChannel() {
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "不自动熄屏",
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            description = "开启后常驻的通知，可随时关闭屏幕常亮"
-            setShowBadge(false)
-        }
-        manager.createNotificationChannel(channel)
+        getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "不自动熄屏", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "屏幕常亮状态与关闭入口"
+                setShowBadge(false)
+            },
+        )
     }
 
     companion object {
         const val ACTION_STOP = "com.widgetbox.app.action.KEEP_SCREEN_STOP"
-
         private const val CHANNEL_ID = "keep_screen"
         private const val NOTIFICATION_ID = 41
+        private var running: KeepScreenService? = null
 
-        /** 进程级 scope：服务销毁后仍能把最后一次状态刷到小部件上 */
-        private val updateScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-        private val _enabled = MutableStateFlow(false)
-
-        /** 当前是否开启；只反映运行中的服务，进程重启后自动回到 false */
-        val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
-
-        fun isEnabled(): Boolean = _enabled.value
-
-        /** 开启：拉起前台服务。返回 false 表示系统不允许后台起前台服务。 */
-        fun start(context: Context): Boolean = runCatching {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, KeepScreenService::class.java),
-            )
-        }.isSuccess
-
-        fun stop(context: Context) {
-            // 先把状态和界面改掉，再去停服务：stopService 之后 onDestroy 可能过一会儿才跑
-            if (_enabled.value) {
-                _enabled.value = false
-                updateScope.launch {
-                    runCatching { WidgetRefresh.keepScreen(context.applicationContext) }
-                }
-            }
-            runCatching { context.stopService(Intent(context, KeepScreenService::class.java)) }
+        /** 主线程立即移除窗口，不等待 stopService 的异步 onDestroy。 */
+        internal fun stopRunning() {
+            running?.finish(KeepScreenState.OFF)
         }
-
-        fun setEnabled(context: Context, enable: Boolean): Boolean =
-            if (enable) start(context) else { stop(context); true }
     }
 }

@@ -12,8 +12,8 @@ android {
         applicationId = "com.widgetbox.app"
         minSdk = 26          // Android 8.0 起，覆盖绝大多数在用机型
         targetSdk = 34       // 保持 34：避免 Android 15 强制全屏 edge-to-edge 影响布局
-        versionCode = 5
-        versionName = "1.2.1"
+        versionCode = 9
+        versionName = "1.3.0"
 
         vectorDrawables { useSupportLibrary = true }
     }
@@ -40,6 +40,10 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
 
     packaging {
@@ -72,4 +76,7 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

@@ -12,6 +12,7 @@ object Routes {
     const val LIST = "list"
     const val TRAFFIC = "traffic"
     const val KEEP_SCREEN = "keep_screen"
+    const val KEEP_UNLOCKED = "keep_unlocked"
     const val PERMISSION = "permission"
     const val ABOUT = "about"
 }
@@ -45,6 +46,7 @@ fun WidgetBoxApp(
                 viewModel = viewModel,
                 onOpenTraffic = { navController.navigate(Routes.TRAFFIC) },
                 onOpenKeepScreen = { navController.navigate(Routes.KEEP_SCREEN) },
+                onOpenKeepUnlocked = { navController.navigate(Routes.KEEP_UNLOCKED) },
                 onOpenAbout = { navController.navigate(Routes.ABOUT) },
             )
         }
@@ -60,6 +62,9 @@ fun WidgetBoxApp(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
             )
+        }
+        composable(Routes.KEEP_UNLOCKED) {
+            KeepUnlockedScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.PERMISSION) {
             PermissionScreen(

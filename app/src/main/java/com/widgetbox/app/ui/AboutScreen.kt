@@ -61,7 +61,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 fontWeight = FontWeight.Medium,
             )
             Text(
-                text = "版本 1.1.0 · 流量查看（2×1）+ 不自动熄屏（1×1）",
+                text = "版本 1.3.0 · 流量查看（2×1）+ 不自动熄屏（1×1）",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -73,8 +73,8 @@ fun AboutScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
             Section("“不自动熄屏”是怎么实现的")
-            Body("开启后会运行一个前台服务并持有系统的“变暗”唤醒锁：屏幕超时后只降到变暗状态，不会熄灭、不会锁屏；手指一碰立刻恢复正常亮度。")
-            Body("因为系统要求前台服务常驻通知，开启期间通知栏会有一条“不自动熄屏已开启”，点里面的“关闭”也能随时关掉。手机重启或 App 被强行停止后会自动回到关闭状态。")
+            Body("开启后会运行一个前台服务并挂载 1×1 透明窗口，通过系统的 KEEP_SCREEN_ON 标记保持屏幕点亮，不修改亮度，也不拦截其它应用的触摸。")
+            Body("需要允许“显示在其他应用上层”。开启期间有常驻通知，可一键关闭；按电源键锁屏时暂停，解锁后恢复。开机后会尝试恢复上次的开关，系统强行停止或后台限制可能阻止恢复，此时需重新打开 App。")
 
             Spacer(Modifier.height(20.dp))
             Section("数字为什么不等于运营商 App？")
