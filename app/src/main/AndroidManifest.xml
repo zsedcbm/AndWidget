@@ -11,7 +11,7 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- 「不自动熄屏」由前台服务管理一个透明常亮窗口。 -->
+    <!-- 「屏幕常亮」由前台服务管理一个透明常亮窗口。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -71,7 +71,7 @@
                 android:resource="@xml/traffic_widget_info" />
         </receiver>
 
-        <!-- 1×1「不自动熄屏」开关小部件 -->
+        <!-- 1×1「屏幕常亮」开关小部件 -->
         <receiver
             android:name=".widget.KeepScreenWidgetReceiver"
             android:exported="true"
@@ -126,7 +126,7 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <!-- 「不自动熄屏」的执行者：前台服务 + 透明常亮窗口。 -->
+        <!-- 「屏幕常亮」的执行者：前台服务 + 透明常亮窗口。 -->
         <service
             android:name=".service.KeepScreenService"
             android:exported="false"

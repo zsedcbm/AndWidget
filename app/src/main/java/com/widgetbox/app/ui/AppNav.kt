@@ -18,7 +18,7 @@ object Routes {
 }
 
 /**
- * 功能列表 → 流量查看 / 不自动熄屏 / 权限引导 / 关于
+ * 功能列表 → 流量查看 / 屏幕常亮 / 不锁屏 / 权限引导 / 关于
  *
  * @param pendingRoute 从小部件点进来时要直达的页面（null = 不做额外跳转）
  * @param onRouteConsumed 跳转完成后回调，调用方据此清空待跳转目标

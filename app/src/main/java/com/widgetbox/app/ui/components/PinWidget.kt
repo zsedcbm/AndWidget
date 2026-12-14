@@ -20,7 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * 「添加到桌面」的唯一实现：流量查看页与「不自动熄屏」页共用（见 [rememberPinWidgetRequest]）。
+ * 「添加到桌面」的唯一实现：流量查看页、屏幕常亮页与不锁屏页共用（见 [rememberPinWidgetRequest]）。
  *
  * 改动前两个页面各自调用 `AppWidgetManager.requestPinAppWidget`，并直接把它返回的 Boolean
  * 当成“系统已经弹出确认框”的证据，于是出现「提示已弹出，实际没弹框、桌面也没部件」。根因：

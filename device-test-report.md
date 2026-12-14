@@ -1,6 +1,46 @@
-# 不自动锁屏：真机验证记录
+# 真机验证记录
 
-## 本轮修复与最终验收（2026-12-14 10:32–11:09）
+## 新机验证：华为 JAD-AL00（2026-12-14 13:55–14:15）
+
+### 环境
+
+- 设备：华为 JAD-AL00，Android 12 / SDK 31，1228×2700 / 540dpi；EMUI 桌面 14.0.1.421。
+- APK：versionName 1.3.0 / versionCode 9，覆盖安装；`GET_USAGE_STATS` 与 `SYSTEM_ALERT_WINDOW` 通过 `appops` 授予。
+- 系统原始熄屏时间 30000ms，充电不休眠关闭（`stay_on_while_plugged_in=0`、`mStayOn=false`），测试未修改。
+- 部件通过应用内「添加到桌面」逐一固定，华为桌面弹出确认框并正常落库。
+
+### 发现并修复的问题
+
+1. **解锁广播被系统拒绝**：日志 `Permission Denial: broadcasting ... USER_PRESENT ... requires com.widgetbox.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`。此 ROM 的 `USER_PRESENT` 由 SystemUI 发出，而两个服务的接收器注册为 `RECEIVER_NOT_EXPORTED`，解锁后永远收不到恢复信号。修复：两个服务的屏幕广播接收器改为 `RECEIVER_EXPORTED`（只处理 SCREEN_OFF / SCREEN_ON / USER_PRESENT 三个固定 action）。
+2. **暂停状态无法重新武装**：解锁广播丢失或回到前台时，`KeepScreenController.start` / `KeepUnlockedController.start` 因 `requested=true` 直接早退，状态永远停在「已暂停」。修复：`PAUSED` 状态下允许重新启动服务恢复窗口/唤醒锁，并补充两项回归测试。
+3. **后台常亮失效**：EMUI 不采信后台应用悬浮窗的 `FLAG_KEEP_SCREEN_ON`——窗口已挂载、屏幕仍在 30s 系统超时后熄灭（`Going to sleep due to timeout`）。修复：屏幕常亮在亮屏解锁期间补持 `SCREEN_BRIGHT_WAKE_LOCK`，锁屏立即释放；不锁屏的 `SCREEN_DIM_WAKE_LOCK` 实测本就被系统采信，无需额外处理。
+
+### 测试结果（修复后的安装包）
+
+| 验收项 | 结果与证据 |
+| --- | --- |
+| 本地回归 | 18 项全部通过：KeepScreenTest 7 项、KeepUnlockedTest 11 项（含新增 PAUSED 重新武装、常亮唤醒锁获取/释放断言）。 |
+| 构建 | `:app:testDebugUnitTest :app:assembleDebug` 成功，BUILD SUCCESSFUL。 |
+| 三个部件添加 | 应用内一键添加均弹出华为确认框并成功落库；桌面渲染正常（流量 2×1、屏幕常亮 1×1、不锁屏 1×1）。见 `hw-home-all-widgets.png`。 |
+| 流量查看 | 权限页不再出现（appops 已授），显示「本月剩余 20.0 GB / 已用 0 MB」，统计区间 12月1日–12月31日；点部件直达流量页。见 `hw-traffic-page.png`、`hw-traffic-widget-tap.png`。 |
+| 屏幕常亮（前台） | 开关开启后静置 45s（超时 30s）仍 `mWakefulness=Awake`、`mScreenState=ON`。 |
+| 屏幕常亮（后台） | 桌面静置 45s：窗口 + `SCREEN_BRIGHT_WAKE_LOCK` 持续 ACQ，屏幕保持 ON。见 `hw-fix-keepscreen-bg-45s.png`。 |
+| 屏幕常亮（锁屏/解锁） | 电源键后窗口移除、唤醒锁释放、状态暂停；解锁后窗口重新挂载、唤醒锁重新 ACQ、屏幕保持点亮。见 `hw-fix-keepscreen-resume.png`。 |
+| 不锁屏（后台变暗） | 桌面静置 40s：`mBrightnessReason=automatic [ dim ]`、`mWakefulness=Awake`，不熄屏不锁屏。见 `hw-fix-keepunlocked-dim.png`。 |
+| 不锁屏（锁屏/解锁） | 电源键后释放 `SCREEN_DIM_WAKE_LOCK`；解锁后不打开应用即重新 ACQ。见 `hw-fix-keepunlocked-resume.png`。 |
+| 互斥 | 桌面先开屏幕常亮再开不锁屏，前者自动关闭、其唤醒锁释放；反向同样成立。 |
+| 覆盖安装恢复 | 升级安装后 `MY_PACKAGE_REPLACED` 按持久化意图自动恢复不锁屏（新进程重新持有暗屏锁）。 |
+| 现场恢复 | 测试结束两个功能均关闭，无唤醒锁与悬浮窗残留；`screen_off_timeout` 保持 30000ms。 |
+
+### 限制
+
+- 本轮覆盖单台华为设备与上述时长；重启后恢复、系统强杀、其他 ROM 仍需相应验证。
+- 流量统计显示 0 MB 与系统记录一致（测试机当期无移动数据用量），未构造流量消耗场景。
+- 华为首次开启功能时会弹系统级通知授权框，允许后常驻通知才可见。
+
+---
+
+## 不自动锁屏：小米验收（2026-12-14 10:32–11:09）
 
 本轮当前构建已通过所连接 Xiaomi 25053RT47C（Android 17 / SDK 37 / OS4.0）核心验收。下方 09:xx 的失败结论保留为修复前历史，不代表当前安装版本。
 

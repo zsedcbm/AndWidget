@@ -46,7 +46,8 @@ object KeepUnlockedController {
         }
         KeepScreenController.stop(app)
         setRequested(app, true)
-        if (state.value.requested) return state.value
+        // PAUSED 说明锁屏期间唤醒锁已释放；解锁广播丢失或重新进入前台时需要重新武装。
+        if (state.value.requested && state.value != KeepUnlockedState.PAUSED) return state.value
         publish(app, KeepUnlockedState.STARTING)
         try {
             ContextCompat.startForegroundService(app, Intent(app, KeepUnlockedService::class.java))

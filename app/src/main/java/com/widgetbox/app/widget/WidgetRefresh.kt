@@ -39,12 +39,12 @@ object WidgetRefresh {
         "流量",
     )
 
-    /** 只刷 1×1 不锁屏部件（开 / 关状态变化时用） */
+    /** 只刷 1×1 屏幕常亮部件（开 / 关状态变化时用） */
     suspend fun keepScreen(context: Context) = refresh(
         context.applicationContext,
         KeepScreenWidget(),
         KeepScreenWidgetReceiver::class.java,
-        "不锁屏",
+        "屏幕常亮",
     )
 
     /** 只刷 1×1 不自动锁屏部件（独立开关状态变化时用）。 */

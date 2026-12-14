@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
         // App 在后台时系统可能切过深浅色，回到前台补刷一次小部件（没变会自动跳过）
         val app = application as? WidgetBoxApplication ?: return
         lifecycleScope.launch { app.syncWidgetThemeNow() }
-        // 进程被系统回收后，用户上次开着的「不自动熄屏」要自己恢复回来
+        // 进程被系统回收后，用户上次开着的「屏幕常亮」要自己恢复回来
         KeepScreenController.restoreIfNeeded(this)
         KeepUnlockedController.restoreIfNeeded(this)
     }

@@ -46,7 +46,8 @@ object KeepScreenController {
             publish(app, KeepScreenState.NEED_PERMISSION)
             return state.value
         }
-        if (state.value.requested) return state.value
+        // PAUSED 说明窗口在锁屏时被移除；重新进入前台 / 解锁事件丢失后需要重新武装。
+        if (state.value.requested && state.value != KeepScreenState.PAUSED) return state.value
         publish(app, KeepScreenState.STARTING)
         try {
             ContextCompat.startForegroundService(app, Intent(app, KeepScreenService::class.java))

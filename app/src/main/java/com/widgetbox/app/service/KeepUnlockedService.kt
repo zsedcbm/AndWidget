@@ -48,6 +48,8 @@ class KeepUnlockedService : Service() {
                 setShowBadge(false)
             },
         )
+        // 华为等 ROM 的 USER_PRESENT 由 SystemUI 发出，NOT_EXPORTED 的动态接收器会被拒绝投递，
+        // 解锁后无法恢复唤醒锁，所以这里必须显式注册为 EXPORTED（只处理三个固定 action）。
         ContextCompat.registerReceiver(
             this, screenReceiver,
             IntentFilter().apply {
@@ -55,7 +57,7 @@ class KeepUnlockedService : Service() {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
             },
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            ContextCompat.RECEIVER_EXPORTED,
         )
         registered = true
     }

@@ -35,7 +35,7 @@ data class WidgetUiState(
     val periodText: String = "",
     val hasUsageAccess: Boolean = false,
     val errorMessage: String? = null,
-    /** 当前「不自动熄屏」的状态（跟随常驻服务的真实运行状态） */
+    /** 当前「屏幕常亮」的状态（跟随常驻服务的真实运行状态） */
     val keepScreenState: KeepScreenState = KeepScreenState.OFF,
 )
 
@@ -93,7 +93,7 @@ class WidgetViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * 开 / 关「不自动熄屏」。
+     * 开 / 关「屏幕常亮」。
      * 开启需要「显示在其他应用上层」权限，缺权限时返回 NEED_PERMISSION，由页面引导授权。
      */
     fun setKeepScreen(enable: Boolean, onResult: (KeepScreenState) -> Unit = {}) {

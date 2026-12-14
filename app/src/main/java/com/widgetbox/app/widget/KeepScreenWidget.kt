@@ -42,7 +42,7 @@ import com.widgetbox.app.service.KeepScreenState
 import kotlinx.coroutines.flow.first
 
 /**
- * 1×1「不自动熄屏」开关小部件。
+ * 1×1「屏幕常亮」开关小部件。
  *
  * 点一下 → 前台服务挂载透明常亮窗口，屏幕不会自动熄灭；
  * 再点一下 → 服务停止，恢复正常熄屏。

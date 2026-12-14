@@ -25,9 +25,11 @@ import com.widgetbox.app.MainActivity
 import com.widgetbox.app.R
 import com.widgetbox.app.ui.Routes
 
-/** 前台服务管理一个常亮窗口；不持有唤醒锁、不修改系统亮度。 */
+/** 前台服务管理一个常亮窗口；窗口标记之外再持屏幕唤醒锁，兼容不采信后台窗口常亮标记的厂商系统。 */
+@Suppress("DEPRECATION")
 class KeepScreenService : Service() {
     private lateinit var screenWindow: ScreenOnOverlay
+    private var wakeLock: PowerManager.WakeLock? = null
     private val main = Handler(Looper.getMainLooper())
     private var finishing = false
     private var registered = false
@@ -77,6 +79,8 @@ class KeepScreenService : Service() {
             },
         )
         createChannel()
+        // 华为等 ROM 的 USER_PRESENT 由 SystemUI 发出，NOT_EXPORTED 的动态接收器会被拒绝投递，
+        // 解锁后无法恢复常亮，所以这里必须显式注册为 EXPORTED（只处理三个固定 action）。
         ContextCompat.registerReceiver(
             this,
             screenReceiver,
@@ -85,7 +89,7 @@ class KeepScreenService : Service() {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
             },
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            ContextCompat.RECEIVER_EXPORTED,
         )
         registered = true
         appOps?.startWatchingMode(
@@ -149,11 +153,33 @@ class KeepScreenService : Service() {
                 KeepScreenController.fail(this, error)
                 finish(KeepScreenState.ERROR)
             }
+            return
         }
+        acquireBrightLock()
+    }
+
+    /**
+     * 小米 / 华为等系统不采信后台应用窗口的 FLAG_KEEP_SCREEN_ON，仅靠窗口会按系统超时熄屏。
+     * 屏幕常亮的语义是“保持全亮”，亮屏解锁期间补持 SCREEN_BRIGHT_WAKE_LOCK 兜底。
+     */
+    private fun acquireBrightLock() {
+        val power = getSystemService(PowerManager::class.java) ?: return
+        if (!power.isWakeLockLevelSupported(PowerManager.SCREEN_BRIGHT_WAKE_LOCK)) return
+        val lock = wakeLock ?: power
+            .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "WidgetBox:KeepScreen")
+            .apply { setReferenceCounted(false) }
+            .also { wakeLock = it }
+        if (!lock.isHeld) lock.acquire()
+    }
+
+    private fun releaseBrightLock() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
     }
 
     private fun pause() {
         screenWindow.hide()
+        releaseBrightLock()
         KeepScreenController.publish(this, KeepScreenState.PAUSED)
         updateNotification(paused = true)
     }
@@ -161,6 +187,7 @@ class KeepScreenService : Service() {
     private fun finish(state: KeepScreenState) {
         finishing = true
         screenWindow.hide()
+        releaseBrightLock()
         if (state == KeepScreenState.NEED_PERMISSION) {
             KeepScreenController.permissionLost(this)
         } else {
@@ -178,6 +205,7 @@ class KeepScreenService : Service() {
         if (registered) unregisterReceiver(screenReceiver)
         appOps?.stopWatchingMode(permissionListener)
         screenWindow.hide()
+        releaseBrightLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         // 主动停止已发布终态；旧实例退出不能覆盖随后提交的新启动状态。
         if (KeepScreenController.state.value.requested && !wasFinishing) {
@@ -209,7 +237,7 @@ class KeepScreenService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_keep_screen)
-            .setContentTitle(if (paused) "不自动熄屏 · 锁屏时暂停" else "不自动熄屏已开启")
+            .setContentTitle(if (paused) "屏幕常亮 · 锁屏时暂停" else "屏幕常亮已开启")
             .setContentText(if (paused) "解锁后恢复，可随时关闭" else "屏幕保持点亮，可手动锁屏或点“关闭”")
             .setContentIntent(open)
             .addAction(0, "关闭", stop)
@@ -223,7 +251,7 @@ class KeepScreenService : Service() {
 
     private fun createChannel() {
         getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "不自动熄屏", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CHANNEL_ID, "屏幕常亮", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "屏幕常亮状态与关闭入口"
                 setShowBadge(false)
             },

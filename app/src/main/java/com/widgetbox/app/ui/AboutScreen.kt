@@ -61,7 +61,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 fontWeight = FontWeight.Medium,
             )
             Text(
-                text = "版本 1.3.0 · 流量查看（2×1）+ 不自动熄屏（1×1）",
+                text = "版本 1.3.0 · 流量查看（2×1）+ 屏幕常亮（1×1）+ 不锁屏（1×1）",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -72,8 +72,8 @@ fun AboutScreen(onBack: () -> Unit) {
             Body("也可以在对应功能页点“添加到桌面”，由系统弹出确认框。")
 
             Spacer(Modifier.height(20.dp))
-            Section("“不自动熄屏”是怎么实现的")
-            Body("开启后会运行一个前台服务并挂载 1×1 透明窗口，通过系统的 KEEP_SCREEN_ON 标记保持屏幕点亮，不修改亮度，也不拦截其它应用的触摸。")
+            Section("“屏幕常亮”是怎么实现的")
+            Body("开启后会运行一个前台服务并挂载 1×1 透明窗口，通过系统的 KEEP_SCREEN_ON 标记保持屏幕点亮（部分厂商系统不采信后台应用的窗口标记，会同时持有屏幕唤醒锁兜底），不修改亮度，也不拦截其它应用的触摸。")
             Body("需要允许“显示在其他应用上层”。开启期间有常驻通知，可一键关闭；按电源键锁屏时暂停，解锁后恢复。开机后会尝试恢复上次的开关，系统强行停止或后台限制可能阻止恢复，此时需重新打开 App。")
 
             Spacer(Modifier.height(20.dp))

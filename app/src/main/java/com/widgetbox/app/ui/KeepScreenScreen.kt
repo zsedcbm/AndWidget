@@ -99,7 +99,7 @@ fun KeepScreenScreen(viewModel: WidgetViewModel, onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("不自动熄屏", fontSize = 17.sp) },
+                title = { Text("屏幕常亮", fontSize = 17.sp) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")

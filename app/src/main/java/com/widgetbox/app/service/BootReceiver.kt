@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * 开机后按上次的开关状态恢复「不自动熄屏」。
+ * 开机后按上次的开关状态恢复「屏幕常亮」。
  *
  * 用户把开关留着“开”，重启后屏幕又按系统时间锁屏，是很自然的抱怨来源；
  * 这里在 BOOT_COMPLETED（以及覆盖安装）后把常驻服务拉回来。

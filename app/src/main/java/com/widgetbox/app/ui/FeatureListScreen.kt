@@ -36,7 +36,7 @@ import com.widgetbox.app.widget.UsageFormat
 
 /**
  * 首页 · 功能列表。
- * 每个功能是独立的一页：流量查看（2×1）、不自动熄屏（1×1）、不自动锁屏（1×1）。
+ * 每个功能是独立的一页：流量查看（2×1）、屏幕常亮（1×1）、不锁屏（1×1）。
  */
 @Composable
 fun FeatureListScreen(
@@ -89,7 +89,7 @@ fun FeatureListScreen(
 
             Spacer(Modifier.height(12.dp))
             FeatureCard(
-                title = "不自动熄屏",
+                title = "屏幕常亮",
                 sizeBadge = "1×1",
                 description = "保持屏幕点亮，随时可以手动锁屏",
                 status = when (state.keepScreenState) {

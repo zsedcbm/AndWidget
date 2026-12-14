@@ -79,7 +79,7 @@ fun TrafficScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    // 「添加到桌面」统一入口（与「不自动熄屏」页共用同一套回执逻辑）
+    // 「添加到桌面」统一入口（与「屏幕常亮」「不锁屏」页共用同一套回执逻辑）
     val requestPin = rememberPinWidgetRequest(snackbarHostState)
 
     var planInput by rememberSaveable { mutableStateOf("") }

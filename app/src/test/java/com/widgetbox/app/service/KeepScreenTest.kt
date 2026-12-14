@@ -36,6 +36,8 @@ class KeepScreenTest {
         app = RuntimeEnvironment.getApplication()
         ShadowSettings.setCanDrawOverlays(true)
         shadowOf(app.getSystemService(PowerManager::class.java)).setIsInteractive(true)
+        shadowOf(app.getSystemService(PowerManager::class.java))
+            .setIsWakeLockLevelSupported(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, true)
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
         KeepScreenController.stop(app)
     }
@@ -84,11 +86,14 @@ class KeepScreenTest {
         KeepScreenController.start(app)
         startService()
         assertEquals(KeepScreenState.ON, KeepScreenController.state.value)
+        val brightLock = org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock()
+        assertTrue("亮屏期间需持有屏幕唤醒锁兜底", brightLock.isHeld)
         shadowOf(app.getSystemService(PowerManager::class.java)).setIsInteractive(false)
         app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(KeepScreenState.PAUSED, KeepScreenController.state.value)
         assertTrue(KeepScreenController.isRequested(app))
+        assertFalse("锁屏后必须释放唤醒锁", brightLock.isHeld)
 
         shadowOf(app.getSystemService(PowerManager::class.java)).setIsInteractive(true)
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(true)
@@ -99,8 +104,32 @@ class KeepScreenTest {
         app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(KeepScreenState.ON, KeepScreenController.state.value)
+        assertTrue(
+            "解锁恢复后重新持有唤醒锁",
+            org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock().isHeld,
+        )
         assertEquals(123, android.provider.Settings.System.getInt(app.contentResolver, "screen_brightness"))
         assertEquals(30_000, android.provider.Settings.System.getInt(app.contentResolver, "screen_off_timeout"))
+    }
+
+    @Test
+    fun pausedStateRearmsWhenAppReturnsToForeground() {
+        KeepScreenController.start(app)
+        startService()
+        assertEquals(KeepScreenState.ON, KeepScreenController.state.value)
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(KeepScreenState.PAUSED, KeepScreenController.state.value)
+
+        // 解锁广播可能因厂商后台限制丢失；回到前台时 PAUSED 必须能重新武装
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIsInteractive(true)
+        KeepScreenController.restoreIfNeeded(app)
+        assertEquals(KeepScreenState.STARTING, KeepScreenController.state.value)
+        assertNotNull(shadowOf(app).nextStartedService)
+        service!!.get().onStartCommand(Intent(app, KeepScreenService::class.java), 0, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(KeepScreenState.ON, KeepScreenController.state.value)
     }
 
     @Test

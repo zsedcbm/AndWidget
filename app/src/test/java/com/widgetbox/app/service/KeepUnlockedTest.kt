@@ -88,6 +88,25 @@ class KeepUnlockedTest {
     }
 
     @Test
+    fun pausedStateRearmsWhenAppReturnsToForeground() {
+        startService()
+        val first = ShadowPowerManager.getLatestWakeLock()
+        shadowOf(power).setIsInteractive(false)
+        broadcast(Intent.ACTION_SCREEN_OFF)
+        assertFalse(first.isHeld)
+        assertEquals(KeepUnlockedState.PAUSED, KeepUnlockedController.state.value)
+
+        // 解锁广播可能因厂商后台限制丢失；回到前台时 PAUSED 必须能重新武装
+        shadowOf(power).setIsInteractive(true)
+        shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
+        assertEquals(KeepUnlockedState.STARTING, KeepUnlockedController.start(app))
+        service!!.get().onStartCommand(null, 0, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(KeepUnlockedState.ON, KeepUnlockedController.state.value)
+        assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld)
+    }
+
+    @Test
     fun systemDisablingHeldLockMustNotRemainOnAndLateCallbacksCannotRestoreStoppedService() {
         startService()
         val lock = ShadowPowerManager.getLatestWakeLock()
