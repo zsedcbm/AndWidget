@@ -12,14 +12,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 两个小部件的统一刷新入口。
+ * 所有小部件的统一刷新入口。
  *
  * Glance 的 updateAll() 只是把 RemoteViews 交给系统的 AppWidgetService 再推给桌面，
  * 调用点分散时很容易出现“某个入口忘了刷”的问题，所以这里收口成一个方法：
  * - 固定切到主线程调用（Glance 内部要提交 RemoteViews，后台线程偶发只跑完 SessionWorker 不落内容）；
  * - 失败不再静默吞掉：打日志 + 回退成 ACTION_APPWIDGET_UPDATE 广播让系统再拉一次。
  *
- * 三个小部件共用同一份公共背景样式，改样式时一次性全刷，避免流量部件变了、1×1 没变。
+ * 流量 / 屏幕常亮 / 不锁屏 共用首页公共背景，改样式时一次性全刷；
+ * 诗词与名句共用诗词专属背景，由 [poemAll] 统一刷新。
  */
 object WidgetRefresh {
 
@@ -29,6 +30,7 @@ object WidgetRefresh {
         traffic(context)
         keepScreen(context)
         keepUnlocked(context)
+        poemAll(context)
     }
 
     /** 只刷 2×1 流量部件（套餐 / 周期 / 背景样式变化时用） */
@@ -54,6 +56,28 @@ object WidgetRefresh {
         KeepUnlockedWidgetReceiver::class.java,
         "不自动锁屏",
     )
+
+    /** 只刷诗词部件（换诗 / 收藏 / 专属背景变化时用） */
+    suspend fun poem(context: Context) = refresh(
+        context.applicationContext,
+        com.widgetbox.app.widget.PoemWidget(),
+        com.widgetbox.app.widget.PoemWidgetReceiver::class.java,
+        "诗词",
+    )
+
+    /** 只刷名句部件（换句 / 专属背景变化时用） */
+    suspend fun mingju(context: Context) = refresh(
+        context.applicationContext,
+        com.widgetbox.app.widget.MingjuWidget(),
+        com.widgetbox.app.widget.MingjuWidgetReceiver::class.java,
+        "名句",
+    )
+
+    /** 诗词类部件（诗词 + 名句）一起刷，两者共用诗词专属背景与内容任务 */
+    suspend fun poemAll(context: Context) {
+        poem(context)
+        mingju(context)
+    }
 
     private suspend fun refresh(
         app: Context,

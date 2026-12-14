@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  诗词部件元数据：
+  - 宽度 4~5 列可拖拽（250dp ~ 320dp），高度 2~4 行可拖拽（110dp ~ 250dp）
+  - updatePeriodMillis = 6 小时：兜底跨天检查与重绘（每日换诗主路径是 WorkManager 任务）
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_poem_desc"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="110dp"
+    android:maxResizeWidth="320dp"
+    android:maxResizeHeight="250dp"
+    android:previewLayout="@layout/poem_widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="21600000"
+    android:widgetCategory="home_screen" />

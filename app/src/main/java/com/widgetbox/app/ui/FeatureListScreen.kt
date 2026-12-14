@@ -37,7 +37,7 @@ import com.widgetbox.app.widget.UsageFormat
 
 /**
  * 首页 · 功能列表。
- * 每个功能是独立的一页：流量查看（2×1）、屏幕常亮（1×1）、不锁屏（1×1）。
+ * 每个功能是独立的一页：流量查看（2×1）、屏幕常亮（1×1）、不锁屏（1×1）、古诗词（4×2~4×4 与名句 4~5×1）。
  */
 @Composable
 fun FeatureListScreen(
@@ -45,6 +45,7 @@ fun FeatureListScreen(
     onOpenTraffic: () -> Unit,
     onOpenKeepScreen: () -> Unit,
     onOpenKeepUnlocked: () -> Unit,
+    onOpenPoetry: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -69,7 +70,7 @@ fun FeatureListScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "三个功能，点进去分别设置",
+                text = "功能各自独立成页，点进去分别设置",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -121,6 +122,16 @@ fun FeatureListScreen(
                 },
                 statusHighlight = keepUnlockedState == KeepUnlockedState.ON,
                 onClick = onOpenKeepUnlocked,
+            )
+
+            Spacer(Modifier.height(12.dp))
+            FeatureCard(
+                title = "古诗词",
+                sizeBadge = "4~5 列 × 2~4 行 · 名句 4~5×1",
+                description = "每日一首诗词与名句，可按作者/朝代/类型筛选",
+                status = "每日 0 点自动更换",
+                statusHighlight = false,
+                onClick = onOpenPoetry,
             )
 
             Spacer(Modifier.height(24.dp))

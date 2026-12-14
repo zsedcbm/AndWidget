@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import com.widgetbox.app.poem.DailyScheduler
 import com.widgetbox.app.widget.SystemTheme
 import com.widgetbox.app.widget.ThemeJobScheduler
 import com.widgetbox.app.widget.ThemeState
@@ -48,6 +49,9 @@ class WidgetBoxApplication : Application() {
         }
         // 进程被杀后靠它继续监听系统深浅色变化
         ThemeJobScheduler.schedule(this)
+        // 每日 0 点换诗：续约链不存在时排第一次（KEEP 语义，不打断已有链条）。
+        // 个别 ROM 上 WorkManager 初始化异常不应拖垮进程，失败留待下个触发点重试。
+        runCatching { DailyScheduler.ensureScheduled(this) }
     }
 
     /** 当前系统深浅色和上次渲染的不一致时，重建两个小部件（后台触发用） */

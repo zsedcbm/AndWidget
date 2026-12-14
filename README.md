@@ -1,19 +1,22 @@
-# 小部件盒子 WidgetBox（V1.3 · 流量查看 + 屏幕常亮 + 不锁屏）
+# 小部件盒子 WidgetBox（V1.4 · 流量查看 + 屏幕常亮 + 不锁屏 + 古诗词）
 
-一个 Android 桌面小部件 App，三个功能各自独立成页：
+一个 Android 桌面小部件 App，各功能独立成页：
 
 | 功能 | 尺寸 | 说明 |
 | --- | --- | --- |
 | 流量查看 | 2×1 | 本月「剩余流量 / 已用流量」，背景可选黑 / 白 / 透明 / 跟随系统 |
 | 屏幕常亮 | 1×1 | 点一下保持屏幕点亮，再点恢复系统熄屏；支持手动锁屏 |
 | 不锁屏 | 1×1 | 保留系统闲置变暗，阻止屏幕因闲置自动熄屏锁屏；支持手动锁屏 |
+| 每日诗词 | 4~5 列 × 2~4 行 | 每天随机一首古诗词，可按作者/朝代/类型多选筛选；正文可滚动、可收藏、可跳转原文；背景独立五态（黑/白/跟随系统/半透明/无色）；字号 80%~300% 与文字颜色可调（预设色 + 色盘自定义，配置页带实时预览） |
+| 诗词名句 | 4~5 列 × 1 行 | 每天一句经典名句，点击跳转出处 |
 
-- 技术栈：Kotlin + Jetpack Glance（小部件）+ Jetpack Compose（App 页面）+ DataStore（本地配置）
+- 技术栈：Kotlin + Jetpack Glance（小部件）+ Jetpack Compose（App 页面）+ DataStore（本地配置）+ jsoup（诗词页面解析）+ WorkManager（每日换诗）
 - 流量数据：系统 `NetworkStatsManager` 按计费周期汇总移动数据（需“使用情况访问”权限，用户手动授权一次）
 - 屏幕常亮：前台服务挂载 1×1 透明窗口，通过 `FLAG_KEEP_SCREEN_ON` 保持屏幕点亮；不持有唤醒锁、不修改亮度，常驻通知支持一键关闭
 - 不锁屏：前台服务持有 `SCREEN_DIM_WAKE_LOCK`，允许系统闲置变暗但不自动熄屏锁屏；小米 / 红米 / POCO 额外挂一个不可见的兼容窗口防止后台唤醒锁被系统禁用
+- 古诗词：运行时抓取 [古诗词网](https://www.gushici.net/) 列表页（每标签 1 页、单轮封顶 8 个请求，当天缓存）；0 点自动换诗/换句；收藏与离线降级均在本地完成
 - 「屏幕常亮」与「不锁屏」互斥：开启其中一个会关闭另一个
-- 不联网、无账号、不上传任何数据
+- 无账号、不上传任何用户数据；古诗词部件仅访问古诗词网抓取展示内容
 
 ## 目录结构
 
@@ -24,10 +27,10 @@ AndWidget/
 ├── gradle.properties
 ├── gradle/wrapper/gradle-wrapper.properties
 └── app/
-    ├── build.gradle.kts         依赖与编译配置（compileSdk 35 / targetSdk 34 / minSdk 26，versionName 1.3.0）
+    ├── build.gradle.kts         依赖与编译配置（compileSdk 35 / targetSdk 34 / minSdk 26，versionName 1.4.0）
     └── src/
         ├── main/
-        │   ├── AndroidManifest.xml           权限、Activity、三个小部件 Receiver、两个常驻服务
+        │   ├── AndroidManifest.xml           权限、Activity、五个小部件 Receiver、两个常驻服务、FileProvider
         │   ├── java/com/widgetbox/app/
         │   │   ├── MainActivity.kt           唯一的 Activity，承载 Compose
         │   │   ├── WidgetBoxApplication.kt   进程级入口：深浅色切换时刷新小部件
@@ -95,6 +98,13 @@ AndWidget/
             ├── KeepScreenTest.kt      常亮开关 / 权限 / 唤醒锁 / 恢复路径（Robolectric，7 项）
             └── KeepUnlockedTest.kt    不锁屏唤醒锁 / 兼容窗口 / 暂停恢复（11 项）
 ```
+
+古诗词功能（v1.4 新增）的源码位置：
+
+- `app/src/main/java/com/widgetbox/app/poem/`：抓取客户端（`GushiciClient`）、四种页面解析（`GushiciParser`）、筛选池构建（`PoemPoolService` + `PoolFilter`）、随机抽取（`RollingSelector`）、每日调度（`DaySchedule` + `DailyContentWorker`）、今日内容状态机（`PoemContentUpdater`）、诗词 DataStore（`PoemRepository`）、五态背景（`PoemStyle`）、宣纸分享图（`ShareCardRenderer`）、内置名单（`PoemCatalog`）
+- `app/src/main/java/com/widgetbox/app/widget/`：`PoemWidget` / `MingjuWidget` 及接收器、`PoemActions`（星标/换一首/换一句）、`PoemPalette`（五态配色）
+- `app/src/main/java/com/widgetbox/app/ui/`：`PoetryScreen`（筛选/背景/文字样式/状态/收藏入口）、`PoetryFavoritesScreen`、`PoetryShareScreen`、`PoemViewModel`、`components/PoemWidgetPreview`（部件效果预览 + 文字颜色选择器）、`components/PoemColorPicker`（色盘）
+- `app/src/test/java/com/widgetbox/app/poem/`：解析（4 个 HTML fixture）、交集语义、抽取去重、跨日边界、请求预算、内容状态机、DataStore 往返
 
 ## 打包 APK（Android Studio，最省事）
 

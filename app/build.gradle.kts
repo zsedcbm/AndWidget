@@ -12,8 +12,8 @@ android {
         applicationId = "com.widgetbox.app"
         minSdk = 26          // Android 8.0 起，覆盖绝大多数在用机型
         targetSdk = 34       // 保持 34：避免 Android 15 强制全屏 edge-to-edge 影响布局
-        versionCode = 9
-        versionName = "1.3.0"
+        versionCode = 10
+        versionName = "1.4.0"
 
         vectorDrawables { useSupportLibrary = true }
     }
@@ -74,6 +74,12 @@ dependencies {
 
     // 桌面小部件框架
     implementation("androidx.glance:glance-appwidget:1.1.1")
+
+    // 古诗词：站点 HTML 解析
+    implementation("org.jsoup:jsoup:1.17.2")
+
+    // 古诗词：每日 0 点换诗的自续约任务
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 

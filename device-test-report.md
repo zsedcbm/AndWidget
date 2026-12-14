@@ -1,5 +1,58 @@
 # 真机验证记录
 
+## 古诗词部件：华为 JAD-AL00 v1.4.0（2026-12-14 15:34–15:45）
+
+### 环境
+
+- 设备：华为 JAD-AL00，Android 12 / SDK 31，1228×2700 / 540dpi；EMUI 桌面 14.0.1.421。
+- APK：versionName 1.4.0 / versionCode 10（debug），覆盖安装于 1.3.0 之上；`INTERNET` 为普通权限，无需手动授予。
+- 构建：`./gradlew :app:testDebugUnitTest :app:assembleDebug` 成功；本地回归 56 项全绿（新增诗词相关 31 项：解析 ×5、交集 ×6、抽取 ×5、跨日 ×5、请求预算 ×6、内容状态机 ×4）。
+- 数据源实测：仅访问 `www.gushici.net`（Cloudflare 正常放行移动 UA），未出现挑战页。
+
+### 验证项与证据
+
+| 验收项 | 结果与证据 |
+| --- | --- |
+| 首页入口 | 「古诗词 4×2~4×4 · 名句 4×1」卡片正常，点击进入诗词功能页。见 `poem-widget/home-entry.png`。 |
+| 诗词功能页 | 部件添加入口、三组筛选（作者 0/8、朝代不限、类型 0/8）、五态背景、抓取状态、收藏入口均正常渲染。见 `poem-widget/poetry-page-top.png`。 |
+| 真实抓取链路 | 强制运行 WorkManager 每日任务（`cmd jobscheduler run -f`）：DataStore 写入 10 首筛选池、今日诗词=桃花源记（魏晋·陶渊明）、今日名句=苏轼《念奴娇·赤壁怀古》句；无失败标记；任务自续约到次日 00:05（latency +8h38m）。页面状态卡同步显示「筛选池 10 首 / 上次抓取 12月14日 15:35 / 今日诗词」。见 `poem-widget/poetry-page-status.png`。 |
+| 诗词部件添加 | 应用内「添加」→ 华为桌面确认框（每日诗词 4×2）→ 落库渲染。见 `poem-widget/pin-dialog-poem.png`。 |
+| 部件渲染 | 题名、朝代·作者、正文（段落分行）、收藏/刷新/链接三按钮；正文超长时出现滚动条并可手动滑动（月下独酌四首场景）。见 `poem-widget/filter-libai-widget.png`。 |
+| 收藏星标 | 点击后星标点亮为金色实心，DataStore 收藏表写入对应诗词快照。见 `poem-widget/widget-favorited.png`。 |
+| 刷新换一首 | 点击刷新：桃花源记 → 陋室铭（唐代·刘禹锡），星标按新诗 URL 正确回空心。见 `poem-widget/widget-refreshed.png`。 |
+| 链接按钮 | 点击打开系统浏览器到对应诗词详情页（`com.huawei.browser/.BrowserMainActivity` 前台）。 |
+| 尺寸调整 | 长按出现上下拖拽手柄（resizeMode=vertical 生效），拖拽后布局随高度扩展为大尺寸。见 `poem-widget/widget-resized-4x4.png`。 |
+| 名句部件 | 应用内添加 → 4×1 卡片显示今日名句 + 作者《出处》 + 刷新按钮。见 `poem-widget/mingju-widget.png`。 |
+| 名句换一句 | 点击刷新：羽扇纶巾句 → 烹羊宰牛且为乐句（李白《将进酒》），最近记录同步追加，去重生效。 |
+| 名句点击 | 点名句正文 → 系统浏览器打开站点名句详情页。 |
+| 筛选联动 | 作者=李白 → 保存并应用 → 立即重抓李白标签页，今日诗词换成《月下独酌四首》，部件同步。见 `poem-widget/filter-author-chips.png`、`poem-widget/filter-libai-widget.png`。 |
+| 收藏列表 | 「我的收藏 2 首」→ 列表显示陋室铭/桃花源记（标题、朝代·作者、摘要、取消收藏星标）。见 `poem-widget/favorites-list.png`。 |
+| 宣纸分享图 | 点击收藏条目 → 预览页渲染 1080px 宣纸长图（米色纸底、内框细线、衬线题名、朝代·作者、完整正文、落款「小部件盒子 · 古诗词」、红底「诗」印章）。见 `poem-widget/share-preview.png`。 |
+| 系统分享 | 点「分享图片」→ 华为分享面板，PNG 388KB 预览正常。见 `poem-widget/share-sheet.png`。 |
+| 背景·半透明 | 选中后半透明黑卡（45%）透出壁纸，白字可读。见 `poem-widget/style-semi.png`。 |
+| 背景·无色 | 选中后无底色、文字直接浮在壁纸上；星标/收藏状态保持。见 `poem-widget/style-none.png`。 |
+
+### 现场状态与限制
+
+- 设备保留：桌面一个诗词部件（4×4）+ 名句部件；诗词专属背景=半透明；筛选=李白；收藏 2 首。均为本次验证现场状态。
+- 布局微调复验（同日 15:52，v1.4.0 二次构建）：
+  - 大尺寸（高 ≥3 行）标题/作者/正文居中显示，4×2 仍左对齐。见 `poem-widget/layout-centered-mingju-right.png`。
+  - 名句部件作者《出处》改为靠右对齐。见同图。
+  - 诗词部件宽度可调范围改为 4~5 列：长按后左右横向拖拽手柄出现；本机 EMUI 为 4 列网格，现场只能验证到满宽 4 列，5 列需 5 列网格的桌面。见 `poem-widget/resize-handles-horizontal.png`。
+  - 名句部件同步支持横向拉伸至 5 列（`resizeMode=horizontal`，高度锁定 1 行）：长按后仅左右两侧出现拖拽手柄、上下无手柄，配置生效。同上 4 列网格限制。见 `poem-widget/resize-handles-mingju-horizontal.png`。
+  - 文字样式区（同日 16:08–16:12，v1.4.0 三次构建）：配置页「专属背景」下方新增「文字样式」卡片——4×3 效果预览按今日诗词实时渲染；字号滑杆拖到 140% 预览同步放大、松手持久化；点选鎏金/竹青后预览与桌面两个部件同步变色（星标保持金色点缀）；切颜色/字号不触发换诗（今日诗词保持《渡荆门送别》）。见 `poem-widget/text-style-section.png`、`text-style-scale-140.png`、`text-style-gold.png`、`text-style-celadon-widget.png`。恢复默认（跟随背景 + 100%）后部件为常态自适应配色。见 `text-style-default-widget.png`。
+  - 测试期间误触「立即重新抓取」（poem_now 任务 16:10 重抓 10 首池并重抽为《黄鹤楼送孟浩然之广陵》，名句不受影响），属刷新按钮正常语义；文字样式操作不会换诗已单独复验。
+  - 字号档位与色盘（同日 16:20–16:25，v1.4.0 四次构建）：字号滑杆改为档位吸附（80%~150% 每 10% + 200/250/300%），300% 档预览只显 2 行、部件标题/正文显著放大且正文仍可滚动；文字颜色新增「纯白」预设与彩虹「自定义」入口，色盘（饱和度/明度方块 + 色相条 + HEX 显示）选色 #2E26EB 后预览与桌面部件同步变蓝。验证后恢复为跟随背景 + 150%。见 `poem-widget/text-style-v2-options.png`、`text-style-scale-300.png`、`text-style-color-panel.png`、`text-style-custom-blue.png`、`text-style-widget-300-custom.png`。
+- 未覆盖（需人工补充）：
+  - 真实 0 点跨天换诗（已通过强制任务与过期 dayKey 逻辑验证，但未跨真实午夜等待）；
+  - 断网/风控降级路径（代码路径与单测覆盖，本轮未切飞行模式）；
+  - `黑色/白色/跟随系统` 三态本轮未逐一切换（与旧部件同机制）；
+  - 多诗词部件同屏同步（仅单实例验证）；
+  - 空交集提示（需窄筛选组合）。
+- 发现并确认的点：华为桌面初始放置的部件高度偏大（4×2 声明下宿主给的高度大于 110dp），部件按 SizeMode 取最近档位渲染，正常。
+
+---
+
 ## 新机验证：华为 JAD-AL00（2026-12-14 13:55–14:15）
 
 ### 环境

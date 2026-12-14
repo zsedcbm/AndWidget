@@ -7,6 +7,10 @@
     <string name="widget_traffic_desc">2×1 极简流量小部件，显示本月已用与剩余流量</string>
     <string name="widget_keep_name">屏幕常亮</string>
     <string name="widget_keep_desc">1×1 屏幕常亮开关：保持屏幕点亮，支持手动锁屏</string>
+    <string name="widget_poem_name">每日诗词</string>
+    <string name="widget_poem_desc">4~5 列宽、2~4 行高每日一首古诗词：可筛选作者/朝代/类型，支持收藏与换一首</string>
+    <string name="widget_mingju_name">诗词名句</string>
+    <string name="widget_mingju_desc">4~5 列宽每日一句诗词名句</string>
 
     <!-- 通用 -->
     <string name="action_back">返回</string>

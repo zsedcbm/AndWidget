@@ -24,6 +24,9 @@
     <!-- 开机后按上次状态恢复常亮 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- 古诗词部件：仅访问 www.gushici.net 抓取展示内容，不上传任何用户数据 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".WidgetBoxApplication"
         android:allowBackup="true"
@@ -102,6 +105,49 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/keep_unlocked_widget_info" />
         </receiver>
+
+        <!-- 诗词部件：4 列宽，高 2~4 行可拖拽 -->
+        <receiver
+            android:name=".widget.PoemWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_poem_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.widgetbox.app.action.PIN_RESULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/poem_widget_info" />
+        </receiver>
+
+        <!-- 名句部件（宽 4~5 列 × 1 行） -->
+        <receiver
+            android:name=".widget.MingjuWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_mingju_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.widgetbox.app.action.PIN_RESULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mingju_widget_info" />
+        </receiver>
+
+        <!-- 分享宣纸长图：把缓存目录里的 PNG 以 content:// 提供给系统分享面板 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!--
           系统切换深色 / 浅色模式时刷新所有小部件。

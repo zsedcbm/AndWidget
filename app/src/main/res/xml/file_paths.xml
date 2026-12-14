@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 路径：分享图写入 cache/poem_share/ -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path
+        name="poem_share"
+        path="poem_share/" />
+</paths>
