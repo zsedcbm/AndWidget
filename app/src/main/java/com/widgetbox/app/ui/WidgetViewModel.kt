@@ -105,18 +105,28 @@ class WidgetViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 保存配置 → 立刻刷新桌面小部件 */
-    fun save(planGb: Double, startDay: Int, style: WidgetStyle, onSaved: () -> Unit) {
+    /** 保存套餐与周期 → 立刻刷新桌面小部件（背景样式是公共配置，由首页单独保存） */
+    fun save(planGb: Double, startDay: Int, onSaved: () -> Unit) {
         viewModelScope.launch {
-            val settings = WidgetSettings(
+            val current = settingsRepo.settings.first()
+            val settings = current.copy(
                 planBytes = (planGb * WidgetSettings.GB).toLong().coerceAtLeast(0L),
                 cycleStartDay = startDay.coerceIn(1, 28),
-                style = style,
             )
             settingsRepo.save(settings)
             updateWidgets()
             refresh()
             onSaved()
+        }
+    }
+
+    /** 公共背景样式：三个小部件共用，点选即保存并刷新全部小部件 */
+    fun setStyle(style: WidgetStyle) {
+        viewModelScope.launch {
+            val current = settingsRepo.settings.first()
+            if (current.style == style) return@launch
+            settingsRepo.save(current.copy(style = style))
+            updateWidgets()
         }
     }
 
@@ -137,7 +147,7 @@ class WidgetViewModel(app: Application) : AndroidViewModel(app) {
     fun openUsageAccessSettings() = trafficRepo.openUsageAccessSettings()
 
     private suspend fun updateWidgets() {
-        // 统一走 WidgetRefresh：两个小部件共用背景样式，改样式时 1×1 也要一起刷新
+        // 统一走 WidgetRefresh：三个小部件共用背景样式，改样式时全部一起刷新
         WidgetRefresh.all(getApplication())
     }
 

@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -61,6 +62,7 @@ class KeepScreenWidget : GlanceAppWidget() {
         val night = SystemTheme.publish(app)
         ThemeState.recordRendered(app, night)
         val wallpaperLight = WallpaperTone.isLight(app)
+        val verticalInset = tileVerticalInset(app)
 
         provideContent {
             // 配置 / 深浅色 / 开关状态都在组合里订阅：
@@ -82,6 +84,7 @@ class KeepScreenWidget : GlanceAppWidget() {
             KeepScreenTile(
                 style = style,
                 wallpaperIsLight = style == WidgetStyle.TRANSPARENT && wallpaperLight,
+                verticalInset = verticalInset,
                 keepState = keepState,
                 click = click,
             )
@@ -93,16 +96,19 @@ class KeepScreenWidget : GlanceAppWidget() {
 private fun KeepScreenTile(
     style: WidgetStyle,
     wallpaperIsLight: Boolean,
+    verticalInset: Dp,
     keepState: KeepScreenState,
     click: androidx.glance.action.Action,
 ) {
     val palette = TilePalette.of(style, wallpaperIsLight, highlight = keepState == KeepScreenState.ON)
 
-    // 整块区域可点击 → 直接开 / 关，不用打开 App
+    // 整块区域可点击 → 直接开 / 关，不用打开 App；
+    // 内缩加在 clickable 之后，点击热区仍是整个宿主区域
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .clickable(click),
+            .clickable(click)
+            .padding(vertical = verticalInset),
         contentAlignment = Alignment.Center,
     ) {
         // 圆角背景：黑/白实底，透明样式按壁纸明暗蒙薄雾

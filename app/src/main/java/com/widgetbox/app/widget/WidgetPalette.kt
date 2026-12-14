@@ -1,7 +1,12 @@
 package com.widgetbox.app.widget
 
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.glance.unit.ColorProvider
 import com.widgetbox.app.R
 import com.widgetbox.app.data.WidgetStyle
@@ -81,3 +86,26 @@ internal fun backgroundFor(style: WidgetStyle, wallpaperIsLight: Boolean): Int? 
         WidgetStyle.AUTO -> R.drawable.widget_bg_black
         else -> style.backgroundRes
     }
+
+/**
+ * 1×1 开关部件卡片的上下内缩量。
+ *
+ * 华为 EMUI 桌面会把 1 列部件铺到整格（约 100dp 高），而同一行的 2×1 流量部件
+ * 按标准公式留边（约 92dp 高），三个部件并排时卡片上下错边约 4dp。
+ * 只在默认桌面是华为桌面时上下各缩 4dp，让卡片与同行的流量部件等高；
+ * 其他桌面（1×1 与 2×1 宿主高度本来就一致）返回 0dp，保持铺满。
+ *
+ * 不能靠 LocalSize 自适应：EMUI 传给部件的 options 尺寸是 provider 的最小值
+ * （实测 40×40dp），不是真实宿主尺寸。
+ */
+internal fun tileVerticalInset(context: Context): Dp =
+    if (defaultLauncherPackage(context) == HUAWEI_LAUNCHER) 4.dp else 0.dp
+
+private const val HUAWEI_LAUNCHER = "com.huawei.android.launcher"
+
+private fun defaultLauncherPackage(context: Context): String? {
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    return context.packageManager
+        .resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
+        ?.activityInfo?.packageName
+}

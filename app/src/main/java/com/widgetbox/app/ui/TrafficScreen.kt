@@ -1,9 +1,5 @@
 package com.widgetbox.app.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,7 +21,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -46,17 +40,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.widgetbox.app.data.WidgetSettings
-import com.widgetbox.app.data.WidgetStyle
 import com.widgetbox.app.ui.components.OnResumeEffect
 import com.widgetbox.app.ui.components.WidgetPreview
 import com.widgetbox.app.ui.components.rememberPinWidgetRequest
@@ -67,7 +56,8 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * 功能页 A · 流量查看（2×1）：预览 + 数据 + 添加到桌面 + 套餐/周期/样式设置，全在一页。
+ * 功能页 A · 流量查看（2×1）：预览 + 数据 + 添加到桌面 + 套餐/周期设置，全在一页。
+ * 背景样式是三个小部件共用的公共配置，统一在首页设置。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +74,6 @@ fun TrafficScreen(
 
     var planInput by rememberSaveable { mutableStateOf("") }
     var startDay by rememberSaveable { mutableStateOf(1) }
-    var styleKey by rememberSaveable { mutableStateOf(WidgetStyle.BLACK.key) }
     var initialized by rememberSaveable { mutableStateOf(false) }
 
     // 首次拿到已保存配置后，填充表单
@@ -92,14 +81,12 @@ fun TrafficScreen(
         if (state.loaded && !initialized) {
             planInput = formatGb(state.settings.planBytes)
             startDay = state.settings.cycleStartDay
-            styleKey = state.settings.style.key
             initialized = true
         }
     }
 
     OnResumeEffect { viewModel.refresh() }
 
-    val selectedStyle = WidgetStyle.fromKey(styleKey)
     val previewPlanBytes = planInput.toDoubleOrNull()
         ?.let { (it * WidgetSettings.GB).toLong() }
         ?: state.settings.planBytes
@@ -132,7 +119,7 @@ fun TrafficScreen(
         ) {
             Spacer(Modifier.height(8.dp))
             WidgetPreview(
-                style = selectedStyle,
+                style = state.settings.style,
                 planBytes = previewPlanBytes,
                 usedBytes = state.usedBytes,
             )
@@ -158,7 +145,7 @@ fun TrafficScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "未授权时小部件会显示“—”，套餐和样式仍可正常设置。",
+                            text = "未授权时小部件会显示“—”，套餐和周期仍可正常设置。",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -188,11 +175,6 @@ fun TrafficScreen(
                         color = MaterialTheme.colorScheme.outline,
                     )
                     InfoRow("统计区间", state.periodText.ifBlank { "—" })
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.outline,
-                    )
-                    InfoRow("背景样式", state.settings.style.label)
                     Spacer(Modifier.height(6.dp))
                     TextButton(
                         onClick = { viewModel.refresh() },
@@ -242,28 +224,6 @@ fun TrafficScreen(
                 steps = 26,
             )
 
-            Spacer(Modifier.height(8.dp))
-            SectionTitle("背景样式")
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                WidgetStyle.entries.forEach { option ->
-                    StyleOption(
-                        style = option,
-                        selected = option.key == styleKey,
-                        onClick = { styleKey = option.key },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = selectedStyle.hint,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = {
@@ -271,7 +231,7 @@ fun TrafficScreen(
                     if (gb == null || gb <= 0.0) {
                         scope.launch { snackbarHostState.showSnackbar("请填写大于 0 的套餐总量") }
                     } else {
-                        viewModel.save(gb, startDay, selectedStyle) {
+                        viewModel.save(gb, startDay) {
                             scope.launch { snackbarHostState.showSnackbar("已保存，桌面小部件已刷新") }
                         }
                     }
@@ -319,57 +279,6 @@ private fun SectionTitle(text: String) {
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-private fun StyleOption(
-    style: WidgetStyle,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val borderColor = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outline
-    }
-    Column(
-        modifier = modifier.clickable { onClick() },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(swatchBrush(style))
-                .border(width = if (selected) 2.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(14.dp))
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = style.label,
-            fontSize = 12.sp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-    }
-}
-
-/**
- * 样式选择色块：
- * 黑 / 白 / 透明都是纯色示意，跟随系统用「左黑右白」的渐变表示会在两色间自动切换。
- */
-private fun swatchBrush(style: WidgetStyle): Brush = when (style) {
-    WidgetStyle.BLACK -> SolidColor(Color(0xFF0D0D0D))
-    WidgetStyle.WHITE -> SolidColor(Color(0xFFFFFFFF))
-    // 透明样式在设置页用一块深色示意，方便看清边框
-    WidgetStyle.TRANSPARENT -> SolidColor(Color(0xFF1E2A38))
-    WidgetStyle.AUTO -> Brush.horizontalGradient(
-        listOf(Color(0xFF0D0D0D), Color(0xFF0D0D0D), Color(0xFFFFFFFF), Color(0xFFFFFFFF))
     )
 }
 

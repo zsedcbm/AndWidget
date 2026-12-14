@@ -32,6 +32,7 @@ import com.widgetbox.app.service.KeepScreenState
 import com.widgetbox.app.service.KeepUnlockedController
 import com.widgetbox.app.service.KeepUnlockedState
 import com.widgetbox.app.ui.components.OnResumeEffect
+import com.widgetbox.app.ui.components.WidgetStyleSelector
 import com.widgetbox.app.widget.UsageFormat
 
 /**
@@ -77,7 +78,7 @@ fun FeatureListScreen(
             FeatureCard(
                 title = "流量查看",
                 sizeBadge = "2×1",
-                description = "本月已用 / 剩余流量，黑、白、透明或跟随系统",
+                description = "本月已用 / 剩余流量，按月自动统计",
                 status = if (!state.hasUsageAccess) {
                     "未授权「使用情况访问」"
                 } else {
@@ -122,7 +123,39 @@ fun FeatureListScreen(
                 onClick = onOpenKeepUnlocked,
             )
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = "公共设置",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(
+                        text = "背景样式",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "三个小部件共用，点选后立即生效",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    WidgetStyleSelector(
+                        selected = state.settings.style,
+                        onSelect = { viewModel.setStyle(it) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
             Text(
                 text = "添加小部件：长按桌面空白处 → 小部件 → 小部件盒子，或进入对应功能页一键添加。",
                 fontSize = 11.sp,

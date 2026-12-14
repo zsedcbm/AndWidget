@@ -64,12 +64,13 @@ AndWidget/
         │   │   └── ui/
         │   │       ├── AppNav.kt                 导航与路由（默认进功能列表）
         │   │       ├── WidgetViewModel.kt        共享状态：配置 + 统计结果 + 常亮开关
-        │   │       ├── FeatureListScreen.kt      首页：功能列表
-        │   │       ├── TrafficScreen.kt          流量查看：预览 + 数据 + 设置
+        │   │       ├── FeatureListScreen.kt      首页：功能列表 + 公共设置（背景样式）
+        │   │       ├── TrafficScreen.kt          流量查看：预览 + 数据 + 套餐/周期设置
         │   │       ├── KeepScreenScreen.kt       屏幕常亮：开关 + 说明
         │   │       ├── KeepUnlockedScreen.kt     不锁屏：开关 + 说明
         │   │       ├── PermissionScreen.kt       权限引导页
         │   │       ├── AboutScreen.kt            关于/帮助
+        │   │       ├── components/StyleSelector.kt   公共背景样式选择器
         │   │       ├── components/WidgetPreview.kt   所见即所得预览
         │   │       ├── components/OnResumeEffect.kt  回到前台时重新检测
         │   │       ├── components/PinWidget.kt       「添加到桌面」统一回执逻辑
@@ -169,6 +170,8 @@ gradle wrapper --gradle-version 8.7
 
 1×1 的两个开关部件（屏幕常亮 / 不锁屏）共用同一套背景：图标 20dp + 标题 11sp + 状态 9sp；开启时图标与标题变成琥珀色（黑卡 `#FFC24D` / 白卡 `#C97600`），关闭时是常规文字色。
 
+**华为桌面高度对齐**：EMUI 14 会把 1 列部件铺到整格（实测 1×1 宿主约 68.7×100.4dp），而同一行的 2×1 部件按标准公式留边（约 130.4×92.1dp），三个部件并排时 1×1 的卡片上下各多出约 4dp。默认桌面是华为桌面（`com.huawei.android.launcher`）时，两个 1×1 部件把卡片上下各内缩 4dp（`tileVerticalInset`），与流量部件等高；其他桌面（1×1 与 2×1 宿主高度一致）不受影响。provider 元数据改不动这个差异：实测 `resizeMode`、`targetCellWidth` 均不影响 EMUI 的 1 列默认尺寸，`LocalSize` 在 EMUI 上只返回 provider 最小值（40×40dp）而非真实宿主尺寸。
+
 透明样式的文字颜色也会跟着壁纸走：壁纸偏暗 → 白字，壁纸偏亮 → 深字（`WallpaperTone` 读 `WallpaperManager` 的主色算亮度，阈值 0.6；读不到按深色处理）。
 
 ### 「跟随系统」是怎么生效的
@@ -190,7 +193,7 @@ gradle wrapper --gradle-version 8.7
 
 1. 打开 App（默认进入功能列表）→ 点「流量查看」→ 会提示「未开启流量统计权限」→ 点「去授权」
 2. 系统跳到「使用情况访问」列表 → 找到「小部件盒子」→ 打开开关
-3. 返回「流量查看」页，填套餐总量（如 20 GB）、选起始日和背景样式 → 保存
+3. 在首页「公共设置」里选背景样式（三个小部件共用，点选即生效）；返回「流量查看」页，填套餐总量（如 20 GB）和起始日 → 保存
 4. 点「添加到桌面」（或长按桌面空白处手动添加）
 5. 需要屏幕常亮时：功能列表 →「屏幕常亮」→ 打开开关 → 首次允许「显示在其他应用上层」，返回后自动开启。可选允许通知，方便在通知栏关闭。
 6. 需要不锁屏时：功能列表 →「不锁屏」→ 打开开关。小米 / 红米 / POCO 首次还需允许「显示在其他应用上层」（兼容窗口用），其他机型直接开启。

@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
  * - 固定切到主线程调用（Glance 内部要提交 RemoteViews，后台线程偶发只跑完 SessionWorker 不落内容）；
  * - 失败不再静默吞掉：打日志 + 回退成 ACTION_APPWIDGET_UPDATE 广播让系统再拉一次。
  *
- * 两个小部件共用同一份背景样式，改样式时一次性全刷，避免流量部件变了、1×1 没变。
+ * 三个小部件共用同一份公共背景样式，改样式时一次性全刷，避免流量部件变了、1×1 没变。
  */
 object WidgetRefresh {
 
