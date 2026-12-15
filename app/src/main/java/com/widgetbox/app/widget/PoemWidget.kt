@@ -216,22 +216,27 @@ private fun PoemWidgetContent(
                     )
                 }
             } else {
-                LazyColumn(
+                // HyperOS 桌面不认 ListView 自身的 weight（高度塌成 0），用外层 Box 承接权重
+                Box(
                     modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
                 ) {
-                    items(poem.lines) { line ->
-                        Text(
-                            text = line,
-                            style = TextStyle(
-                                color = palette.headline,
-                                fontSize = (12 * scale).sp,
-                                textAlign = textAlign,
-                            ),
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp)
-                                .clickable(actionStartActivity(browserIntent(poem.url))),
-                        )
+                    LazyColumn(
+                        modifier = GlanceModifier.fillMaxSize(),
+                    ) {
+                        items(poem.lines) { line ->
+                            Text(
+                                text = line,
+                                style = TextStyle(
+                                    color = palette.headline,
+                                    fontSize = (12 * scale).sp,
+                                    textAlign = textAlign,
+                                ),
+                                modifier = GlanceModifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp)
+                                    .clickable(actionStartActivity(browserIntent(poem.url))),
+                            )
+                        }
                     }
                 }
             }

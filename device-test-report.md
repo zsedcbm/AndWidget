@@ -1,5 +1,16 @@
 # 真机验证记录
 
+## 每日诗词部件：红米 25053RT47C 正文不显示修复（2026-12-15）
+
+- 红米设备：Redmi 25053RT47C，Android 17 / SDK 37，HyperOS 4.0（V816），1280×2772 / 520dpi；桌面为 `com.miui.home`。
+- 现象：诗词部件仅显示题名、朝代·作者与三个图标，正文区域空白；DataStore 中 `poem_today` 的 `lines` 正常存在。
+- 根因：HyperOS 桌面用 Flutter 自定义渲染 RemoteViews，`LazyColumn` 直接携带 `defaultWeight()`（生成的 `glance_list_wrapwidth_expandheight` 为 ListView `height=0dp + weight=1`）时高度塌为 0；ListView 适配器本身可正常渲染。
+- 修复：`PoemWidget` 中用外层 `Box(defaultWeight)` 承接权重，`LazyColumn` 改为 `fillMaxSize()` 填满 Box（`PoemWidget.kt:220`）。
+- 红米验证：`:app:testDebugUnitTest :app:assembleDebug` 通过；真机覆盖安装后短诗（《绝句》）正文正常显示，长诗（《卖炭翁》10 句）正文可滚动查看全文；刷新换诗与收藏星标操作正常。
+- 华为回连复测（华为 JAD-AL00，Android 12 / SDK 31，1228×2700 / 540dpi，EMUI 14.0.1.421）：原桌面无诗词部件，经应用内「添加」重新固定后，覆盖安装修复版渲染正常——题名/朝代·作者/正文完整，右侧滚动条可见；刷新按钮换诗成功（《春望》→《琵琶行 / 琵琶引》45 句），长诗可在部件内滑动查看后续诗句；原有名句部件显示不受影响。
+
+---
+
 ## 古诗词部件：华为 JAD-AL00 v1.4.0（2026-12-14 15:34–15:45）
 
 ### 环境
